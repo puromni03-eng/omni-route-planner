@@ -1,0 +1,8 @@
+# 密钥来源 —— 绝不进 git
+.env
+
+# 建置产物（由 scripts/build-config.mjs 从 .env 或 CI Secret 产生）
+config.js
+
+node_modules/
+.DS_Store

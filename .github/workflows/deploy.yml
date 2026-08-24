@@ -1,0 +1,51 @@
+name: Deploy to GitHub Pages
+
+# 密钥从 Secret 注入，不进 repo。
+# 但要清楚：注入后它就在已发布的页面里，任何人都看得到 —— 这是 Maps
+# JavaScript API 的本质，无解。真正的防护是 Google Console 的 HTTP referrer
+# 限制，把密钥锁在 https://puromni03-eng.github.io/* 上。部署后务必设定。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同时只跑一个部署；排队中的旧的直接取消，永远以最新的 main 为准
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 产生 config.js（注入密钥）
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: node scripts/build-config.mjs
+
+      # 没有这个档案的话，GitHub Pages 会用 Jekyll 处理，
+      # 底线开头的目录会被吃掉，而且建置会慢上一截
+      - name: 关闭 Jekyll
+        run: touch .nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

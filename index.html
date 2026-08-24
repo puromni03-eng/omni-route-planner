@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni 派车路线规划</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --brand:#1a5bb8; --brand-ink:#ffffff; --ok:#188038; --warn:#b45309; --bad:#d93025;
+  --d0:#1a73e8; --d1:#e8710a; --d2:#188038; --d3:#9334e6; --d4:#d93025; --d5:#0d7f8c; --d6:#b0620f; --d7:#5f6368;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#12305e;color:#fff;position:sticky;top:0;z-index:50}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.5px}
+header .sub{font-size:12px;opacity:.75}
+.hdr-btns{display:flex;gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px}
+button:hover{filter:brightness(.97)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+button.ghost{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+button.small{padding:3px 8px;font-size:13px;border-radius:6px}
+button.danger{color:var(--bad);border-color:#f3c1bd}
+button:disabled{opacity:.5;cursor:not-allowed}
+main.cols{display:flex;gap:14px;padding:14px;align-items:flex-start}
+.left{flex:0 1 560px;min-width:380px;display:flex;flex-direction:column;gap:14px}
+.right{flex:1 1 auto;position:sticky;top:62px}
+#map{width:100%;height:calc(100vh - 90px);min-height:420px;border-radius:12px;border:1px solid var(--line);background:#e8edf3}
+#mapEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;pointer-events:none}
+/* 地图上的搜寻框 —— 浮在地图左上角，仿 Google Maps 的样式 */
+#mapSearchWrap{position:absolute;top:12px;left:12px;right:12px;max-width:420px;z-index:5}
+#mapSearchBox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:24px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0 8px 0 16px;height:44px}
+#mapSearchBox svg{flex:0 0 18px;opacity:.55}
+#mapSearch{flex:1;border:0;outline:0;font-size:14px;height:42px;background:transparent;color:var(--ink)}
+#mapSearch::placeholder{color:#9aa0a6}
+#mapSearchClear{border:0;background:transparent;cursor:pointer;font-size:18px;color:#5f6368;
+  padding:4px 8px;border-radius:50%;display:none}
+#mapSearchClear:hover{background:#f1f3f4}
+#mapSearchHint{font-size:11px;color:#5f6368;background:rgba(255,255,255,.92);border-radius:6px;
+  padding:3px 10px;margin-top:6px;display:none;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#mapSuggest{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);
+  margin-top:6px;overflow:hidden;display:none;max-height:300px;overflow-y:auto}
+#mapSuggest div{padding:11px 16px;cursor:pointer;font-size:13.5px;line-height:1.4;
+  border-bottom:1px solid #f1f3f4;display:flex;gap:10px;align-items:flex-start}
+#mapSuggest div:last-child{border-bottom:0}
+#mapSuggest div:hover,#mapSuggest div.sel{background:#f1f3f4}
+#mapSuggest .pin{flex:0 0 auto;opacity:.5;margin-top:1px}
+#mapSuggest .main{font-weight:500}
+#mapSuggest .sec{color:#5f6368;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
+.grid .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+label.f b{color:var(--ink);font-weight:600}
+input[type=text],input[type=password],input[type=time],input[type=date],input[type=number],select,textarea{
+  font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd3f5;border-color:var(--brand)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hint{font-size:12.5px;color:var(--muted)}
+.hint code{background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:12px}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)}
+#driverNames{display:flex;flex-wrap:wrap;gap:6px}
+#driverNames input{width:110px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{border:none;background:none;border-radius:0;padding:8px 14px;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button.active{color:var(--brand);border-bottom-color:var(--brand);font-weight:700}
+.pane{display:none}.pane.active{display:block}
+table.stops{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+table.stops th{font-size:12px;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.stops td{padding:4px 6px;border-bottom:1px solid #f1f3f6;vertical-align:top}
+table.stops input,table.stops select{padding:4px 6px;font-size:13px}
+td.addr{min-width:170px}
+.geo{font-size:11.5px;margin-top:2px}
+.geo.ok{color:var(--ok)}.geo.err{color:var(--bad)}.geo.wait{color:var(--muted)}
+#planBar{display:flex;gap:12px;align-items:center}
+#btnPlan{font-size:17px;padding:12px 26px;border-radius:10px}
+#planStatus{font-size:13.5px;color:var(--muted);flex:1}
+.alert{border-radius:10px;padding:10px 14px;margin:0 14px;margin-top:10px;font-size:14px}
+.alert.err{background:#fdecea;color:#8c1d18;border:1px solid #f3c1bd}
+.alert.warn{background:#fef7e0;color:#7a4d05;border:1px solid #f3e0a8}
+.alert.ok{background:#e6f4ea;color:#0d5223;border:1px solid #bfe3cb}
+.route-card{border-left:6px solid var(--d0)}
+.route-card h3{margin:0;font-size:15.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.route-card h3 .meta{font-weight:400;font-size:13px;color:var(--muted)}
+.route-card .tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+ol.itin{margin:8px 0 4px;padding-left:0;list-style:none}
+ol.itin li{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed #eef0f4;align-items:baseline}
+ol.itin li:last-child{border-bottom:none}
+.eta{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;width:52px}
+.stopno{flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;top:3px}
+.itin .body{flex:1}
+.itin .a{font-weight:600}
+.itin .sub{font-size:12.5px;color:var(--muted)}
+.badge{display:inline-block;font-size:11.5px;border-radius:20px;padding:1px 8px;margin-left:6px;vertical-align:1px}
+.badge.ok{background:#e6f4ea;color:#0d5223}
+.badge.wait{background:#e8f0fe;color:#174ea6}
+.badge.late{background:#fdecea;color:#a50e0e;font-weight:700}
+.badge.win{background:#eef2f7;color:#41505f}
+.sumline{font-size:13px;color:var(--muted);margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;z-index:100;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto}
+.modal.open{display:flex}
+.modal .box{background:#fff;border-radius:14px;max-width:760px;width:100%;padding:22px 26px;position:relative}
+.modal h2{margin-top:0}
+.modal h3{margin:18px 0 6px;font-size:15px}
+.modal .close{position:absolute;top:10px;right:12px;border:none;background:none;font-size:20px;color:var(--muted)}
+.modal ol{padding-left:22px}
+.modal li{margin:6px 0}
+.kbd{background:#eef2f7;border-radius:4px;padding:1px 6px;font-size:13px}
+#progressWrap{height:6px;background:#e5e9f0;border-radius:4px;overflow:hidden;flex:1;max-width:220px;display:none}
+#progressBar{height:100%;background:var(--brand);width:0%}
+footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
+@media (max-width:1020px){
+  main.cols{flex-direction:column}
+  .left{min-width:0;flex:1 1 auto;width:100%}
+  .right{position:static;width:100%}
+  #map{height:420px}
+}
+@media print{
+  header,.left>.card,#planBar,.right,footer,#alerts,.route-card .tools,#settingsPanel,#inputCard{display:none !important}
+  body{background:#fff}
+  main.cols{display:block;padding:0}
+  #results{display:block !important}
+  .route-card{display:block !important;page-break-after:always;border:none;border-left:6px solid #444;margin-bottom:20px}
+  #results button,#results a{display:none !important}
+}
+</style>
+<!-- 建置时产生，不进 git。本地开发跑 `npm run config`，部署由 GitHub Actions 从 Secret 注入。 -->
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🚚 Omni 派车路线规划</h1>
+    <div class="sub">多司机・即时路况・指定到达时间</div>
+  </div>
+  <div class="hdr-btns">
+    <button class="ghost" id="btnSettings">⚙️ 设置</button>
+  </div>
+</header>
+<div id="alerts"></div>
+<main class="cols">
+<div class="left">
+
+  <section class="card" id="settingsPanel">
+    <h2>⚙️ 设置</h2>
+    <div class="grid">
+      <label class="f full"><b>Google Maps API 密钥</b>
+        <span class="row" style="flex-wrap:nowrap">
+          <input type="password" id="apiKey" placeholder="粘贴你的 API 密钥（见「说明」的申请教学）" autocomplete="off">
+          <button class="small" id="btnShowKey" type="button">显示</button>
+        </span>
+      </label>
+      <label class="f full"><b>出发仓库（起点＝终点）</b>
+        <span class="row" style="flex-wrap:nowrap">
+          <input type="text" id="depotAddress" value="2121 Maple Privado, Ontario, CA 91761">
+          <button class="small" id="btnDepotGeo" type="button">定位</button>
+        </span>
+        <span class="geo wait" id="depotStatus">尚未定位</span>
+      </label>
+      <label class="f"><b>出车数量</b>
+        <input type="number" id="numDrivers" min="1" max="8" value="2">
+      </label>
+      <label class="f"><b>缺省卸货时间（分钟／站）</b>
+        <input type="number" id="defaultService" min="0" max="120" value="10">
+      </label>
+      <div class="full">
+        <div class="hint" style="margin-bottom:4px">车辆名称（可改）</div>
+        <div id="driverNames"></div>
+      </div>
+      <label class="f"><b>出发日期</b><input type="date" id="departDate"></label>
+      <label class="f"><b>出发时间</b><input type="time" id="departTime" value="07:00"></label>
+      <div class="full row">
+        <label class="chk"><input type="checkbox" id="chkRoundTrip" checked> 送完回仓（来回路线）</label>
+        <label class="chk"><input type="checkbox" id="chkMatrixMode"> 高精准模式（全程用 Google 距离矩阵，API 用量较大）</label>
+      </div>
+      <div class="full row">
+        <button class="primary" id="btnSaveSettings">保存设置</button>
+        <span class="hint">设置与地址定位结果只保存在这台电脑的浏览器里。</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="inputCard">
+    <h2>📍 送货地址</h2>
+    <div class="tabs">
+      <button class="active" data-tab="paste">粘贴清单</button>
+      <button data-tab="single">逐笔输入</button>
+      <button data-tab="file">导入 CSV / Excel</button>
+    </div>
+    <div class="pane active" id="pane-paste">
+      <textarea id="pasteBox" rows="6" placeholder="一行一笔，用「|」分隔：地址 | 客户名称 | 到达时间要求 | 卸货分钟&#10;范例：&#10;1550 E Slauson Ave, Los Angeles, CA | ACME Foods | 12:00前 | 15&#10;800 N Haven Ave, Ontario, CA | 好味餐厅 | 09:30-11:00&#10;2350 S Garey Ave, Pomona, CA"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="btnParsePaste">解析并加入</button>
+        <span class="hint">时间格式：<code>12:00前</code>、<code>09:00后</code>、<code>09:30-11:00</code>；没填就代表不限时间。</span>
+      </div>
+    </div>
+    <div class="pane" id="pane-single">
+      <div class="grid">
+        <label class="f full"><b>地址</b><input type="text" id="sAddr" placeholder="例：1550 E Slauson Ave, Los Angeles, CA"></label>
+        <label class="f"><b>客户名称（选填）</b><input type="text" id="sName"></label>
+        <label class="f"><b>卸货分钟（选填）</b><input type="number" id="sService" min="0" placeholder="默认值"></label>
+        <label class="f"><b>最早到达（选填）</b><input type="time" id="sEarliest"></label>
+        <label class="f"><b>最晚到达（选填）</b><input type="time" id="sLatest"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="btnAddSingle">加入</button></div>
+    </div>
+    <div class="pane" id="pane-file">
+      <div class="row">
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="width:auto">
+        <button class="small" id="btnTemplate">下载 CSV 范本</button>
+      </div>
+      <div class="hint" style="margin-top:6px">
+        字段（第一列为标题，顺序不拘）：<code>地址</code>（必填）、<code>客户</code>、<code>最早到达</code>、<code>最晚到达</code>、<code>卸货分钟</code>、<code>指定司机</code>。也接受英文标题 address / customer / earliest / latest / service / driver。
+      </div>
+    </div>
+    <div id="stopsWrap"></div>
+  </section>
+
+  <div id="planBar" class="card" style="display:flex">
+    <button class="primary" id="btnPlan">🧭 规划路线</button>
+    <div id="progressWrap"><div id="progressBar"></div></div>
+    <span id="planStatus"></span>
+  </div>
+
+  <section id="results"></section>
+</div>
+<div class="right" style="position:relative">
+  <div id="map"></div>
+  <div id="mapSearchWrap" style="display:none">
+    <div id="mapSearchBox">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>
+      <input id="mapSearch" type="text" placeholder="搜索地址，找到后可直接加入站点" autocomplete="off" spellcheck="false">
+      <button id="mapSearchClear" title="清除">&times;</button>
+    </div>
+    <div id="mapSearchHint"></div>
+    <div id="mapSuggest"></div>
+  </div>
+  <div id="mapEmpty">输入 API 密钥并保存设置后，这里会显示地图</div>
+</div>
+</main>
+<footer>Omni Ingredients 内部工具・路况与路线由 Google Maps 平台提供・本页所有数据只存在你的浏览器</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   1. 小工具
+   ============================================================ */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(){ return 's'+Math.random().toString(36).slice(2,10); }
+function pad2(n){ return (n<10?'0':'')+n; }
+function fmtHM(min){ // 分钟(从午夜) -> HH:MM，可跨日
+  min = Math.round(min);
+  const d = Math.floor(min/1440); let m = min - d*1440; if(m<0){ m+=1440; }
+  return pad2(Math.floor(m/60))+':'+pad2(m%60) + (d>0 ? '（+1天）' : '');
+}
+function parseHM(s){ // "HH:MM" -> 分钟；无效回传 null
+  if(!s) return null;
+  const m = String(s).trim().match(/^(\d{1,2}):(\d{2})$/);
+  if(!m) return null;
+  const h=+m[1], mi=+m[2];
+  if(h>29||mi>59) return null;
+  return h*60+mi;
+}
+function fmtDur(sec){
+  const min = Math.round(sec/60);
+  if(min<60) return min+' 分';
+  return Math.floor(min/60)+' 小时 '+(min%60? (min%60)+' 分':'');
+}
+function fmtKm(m){ const mi = m/1609.344; return mi.toFixed(1)+' 英里（'+(m/1000).toFixed(1)+' km）'; }
+function haversineKm(a,b){
+  const R=6371, dLat=(b.lat-a.lat)*Math.PI/180, dLng=(b.lng-a.lng)*Math.PI/180;
+  const s = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function decodePolyline(str){ // Google encoded polyline -> [{lat,lng}]
+  let idx=0, lat=0, lng=0; const out=[];
+  while(idx<str.length){
+    for(const which of [0,1]){
+      let shift=0, result=0, b;
+      do{ b=str.charCodeAt(idx++)-63; result |= (b & 0x1f)<<shift; shift+=5; }while(b>=0x20);
+      const d = (result & 1) ? ~(result>>1) : (result>>1);
+      if(which===0) lat+=d; else lng+=d;
+    }
+    out.push({lat:lat/1e5, lng:lng/1e5});
+  }
+  return out;
+}
+function parseCSV(text){ // 简易 CSV（支持引号、逗号、换行）
+  text = text.replace(/^﻿/,'');
+  const rows=[]; let row=[], cur='', inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(inQ){
+      if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else inQ=false; }
+      else cur+=c;
+    }else{
+      if(c==='"') inQ=true;
+      else if(c===','){ row.push(cur); cur=''; }
+      else if(c==='\n'||c==='\r'){
+        if(c==='\r'&&text[i+1]==='\n') i++;
+        row.push(cur); cur='';
+        if(row.some(x=>x.trim()!=='')) rows.push(row);
+        row=[];
+      }
+      else cur+=c;
+    }
+  }
+  row.push(cur);
+  if(row.some(x=>x.trim()!=='')) rows.push(row);
+  return rows;
+}
+// 「到达时间要求」字符串 -> {earliest,latest}（分钟或 null）
+function parseWindow(s){
+  if(!s) return {earliest:null, latest:null};
+  s = String(s).trim().replace(/：/g,':').replace(/[～~—–]/g,'-');
+  if(!s) return {earliest:null, latest:null};
+  let m;
+  if((m = s.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/)))
+    return {earliest:parseHM(m[1]), latest:parseHM(m[2])};
+  if((m = s.match(/^(\d{1,2}:\d{2})\s*(前|之前)$/)) || (m = s.match(/^[<≤&lt;]=?\s*(\d{1,2}:\d{2})$/)))
+    return {earliest:null, latest:parseHM(m[1])};
+  if((m = s.match(/^(\d{1,2}:\d{2})\s*(后|之后|以后)$/)) || (m = s.match(/^[>≥]=?\s*(\d{1,2}:\d{2})$/)))
+    return {earliest:parseHM(m[1]), latest:null};
+  if((m = s.match(/^(\d{1,2}:\d{2})$/)))          // 单一时间视为「最晚到达」
+    return {earliest:null, latest:parseHM(m[1])};
+  return {earliest:null, latest:null, bad:true};
+}
+
+/* ============================================================
+   2. 状态与保存
+   ============================================================ */
+const DRIVER_COLORS = ['#1a73e8','#e8710a','#188038','#9334e6','#d93025','#0d7f8c','#b0620f','#5f6368'];
+const LS = {
+  get(k,def){ try{ const v=localStorage.getItem(k); return v==null?def:JSON.parse(v); }catch(e){ return def; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const state = {
+  settings: Object.assign({
+    apiKey:(window.OMNI_CONFIG&&window.OMNI_CONFIG.googleMapsApiKey)||'', depotAddress:'2121 Maple Privado, Ontario, CA 91761', depot:null,
+    numDrivers:2, driverNames:['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'],
+    defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:false
+  }, LS.get('orp_settings', {})),
+  stops: LS.get('orp_stops', []),      // {id,address,name,earliest,latest,service,driverLock,lat,lng,geo:'ok'|'err'|'wait',geoLabel}
+  geocache: LS.get('orp_geocache', {}),
+  plan: null,                          // 规划结果
+  mapReady: false
+};
+/* 一次性迁移：旧版把车队叫「司机 1/2/3」，现在改用车身颜色认车。
+   localStorage 会盖过程式里的默认值，不迁移的话既有使用者永远看不到新名称。
+   只动「还是旧默认值」的那几个 —— 使用者自己改过的名字绝不覆盖。 */
+(function migrateDriverNames(){
+  const dn=state.settings.driverNames;
+  if(!Array.isArray(dn)) return;
+  if(!dn.every(x=>/^司机\s*\d+$/.test(String(x||'').trim()))) return;
+  state.settings.driverNames=['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'].slice(0,Math.max(dn.length,2));
+  LS.set('orp_settings', state.settings);
+})();
+function saveSettings(){ LS.set('orp_settings', state.settings); }
+function saveStops(){ LS.set('orp_stops', state.stops.map(s=>({...s}))); }
+function saveGeocache(){ LS.set('orp_geocache', state.geocache); }
+
+function alertMsg(kind, html, sticky){
+  const div=document.createElement('div');
+  div.className='alert '+kind; div.innerHTML=html;
+  $('alerts').appendChild(div);
+  if(!sticky) setTimeout(()=>div.remove(), 9000);
+  return div;
+}
+function clearAlerts(){ $('alerts').innerHTML=''; }
+
+/* ============================================================
+   3. 地址 -> 座标（Geocoding，含缓存）
+   ============================================================ */
+let geocoder=null, geoQueue=[], geoBusy=false;
+function normAddr(a){ return a.trim().toLowerCase().replace(/\s+/g,' '); }
+function geocodeStop(stop){
+  const key = normAddr(stop.address);
+  const hit = state.geocache[key];
+  if(hit){ stop.lat=hit.lat; stop.lng=hit.lng; stop.geo='ok'; stop.geoLabel=hit.label; renderStops(); return; }
+  stop.geo='wait'; stop.geoLabel='定位中…';
+  geoQueue.push(stop); pumpGeo();
+}
+function pumpGeo(){
+  if(geoBusy || !geoQueue.length) return;
+  if(!state.mapReady || !geocoder){ return; } // 地图加载后会再叫 pumpGeo
+  geoBusy=true;
+  const stop = geoQueue.shift();
+  const bias = state.settings.depot ? new google.maps.LatLngBounds(
+      {lat:state.settings.depot.lat-1.2, lng:state.settings.depot.lng-1.2},
+      {lat:state.settings.depot.lat+1.2, lng:state.settings.depot.lng+1.2}) : undefined;
+  geocoder.geocode({address:stop.address, bounds:bias, region:'us'}, (res, status)=>{
+    if(status==='OK' && res && res[0]){
+      const g=res[0];
+      stop.lat=g.geometry.location.lat(); stop.lng=g.geometry.location.lng();
+      stop.geo='ok'; stop.geoLabel=g.formatted_address;
+      state.geocache[normAddr(stop.address)]={lat:stop.lat,lng:stop.lng,label:g.formatted_address};
+      saveGeocache();
+    }else{
+      stop.geo='err'; stop.geoLabel='找不到这个地址（'+status+'），请修正后按「重新定位」';
+    }
+    renderStops();
+    setTimeout(()=>{ geoBusy=false; pumpGeo(); }, 150);
+  });
+}
+function geocodeDepot(){
+  return new Promise((resolve)=>{
+    if(!state.mapReady||!geocoder){ resolve(false); return; }
+    const key='depot:'+normAddr(state.settings.depotAddress);
+    const hit=state.geocache[key];
+    if(hit){ state.settings.depot={lat:hit.lat,lng:hit.lng,label:hit.label}; saveSettings(); depotStatusUI(); resolve(true); return; }
+    geocoder.geocode({address:state.settings.depotAddress, region:'us'}, (res,status)=>{
+      if(status==='OK'&&res&&res[0]){
+        const g=res[0];
+        state.settings.depot={lat:g.geometry.location.lat(), lng:g.geometry.location.lng(), label:g.formatted_address};
+        state.geocache[key]={...state.settings.depot}; saveGeocache(); saveSettings();
+        depotStatusUI(); resolve(true);
+      }else{
+        state.settings.depot=null; saveSettings();
+        $('depotStatus').className='geo err'; $('depotStatus').textContent='仓库地址定位失败（'+status+'）';
+        resolve(false);
+      }
+    });
+  });
+}
+function depotStatusUI(){
+  const el=$('depotStatus');
+  if(state.settings.depot){ el.className='geo ok'; el.textContent='✔ '+state.settings.depot.label; }
+  else{ el.className='geo wait'; el.textContent='尚未定位'; }
+}
+/* ============================================================
+   4. 路线算法（纯函数，不碰 DOM）
+   点 0 = 仓库；1..N = 各站。mat = 秒数矩阵。meta[i] = {e,l,service}（分钟）
+   ============================================================ */
+/*===SOLVER-START===*/
+function estimateMatrix(pts, departMin){
+  // 以直线距离 × 道路系数估时，依时段加上塞车系数（仅供初步排序，最后仍以 Google 实际路况校正）
+  const h = Math.floor((departMin/60)) % 24;
+  let congest = 1.0;
+  if(h>=6&&h<9) congest=1.35; else if(h>=15&&h<19) congest=1.45; else if(h>=11&&h<14) congest=1.15;
+  const n=pts.length, mat=Array.from({length:n},()=>new Array(n).fill(0));
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+    if(i===j) continue;
+    const km = haversineKm(pts[i],pts[j])*1.32;         // 道路系数
+    const speed = (km>25? 88 : km>8? 62 : 40)/congest;  // km/h：长途走高速、短程市区
+    mat[i][j] = Math.round(km/speed*3600) + 90;         // +90 秒路口／停车缓冲
+  }
+  return mat;
+}
+function simulateRoute(seq, mat, meta, departMin, roundTrip){
+  let t=departMin, prev=0, driveSec=0, wait=0, late=0, distProxy=0;
+  const arr=[];
+  for(const idx of seq){
+    const leg=mat[prev][idx]; driveSec+=leg; t+=leg/60;
+    const m=meta[idx]||{};
+    const arrival=t;
+    let w=0;
+    if(m.e!=null && t<m.e){ w=m.e-t; wait+=w; t=m.e; }
+    let lb=0;
+    if(m.l!=null && arrival>m.l){ lb=arrival-m.l; late+=lb; }
+    arr.push({idx, arrival, begin:t, waitMin:w, lateMin:lb});
+    t += (m.service!=null?m.service:0);
+    prev=idx;
+  }
+  let backSec=0;
+  if(roundTrip && seq.length){ backSec=mat[prev][0]; driveSec+=backSec; t+=backSec/60; }
+  return {arr, finish:t, driveSec, waitMin:wait, lateMin:late,
+          cost: driveSec/60 + 0.3*wait + 45*late + 0.05*(t-departMin)};
+}
+function bestInsertion(seq, idx, mat, meta, departMin, roundTrip){
+  let best=null, bestPos=-1;
+  for(let p=0;p<=seq.length;p++){
+    const s2=seq.slice(0,p).concat([idx], seq.slice(p));
+    const sim=simulateRoute(s2, mat, meta, departMin, roundTrip);
+    if(best===null || sim.cost<best){ best=sim.cost; bestPos=p; }
+  }
+  return {pos:bestPos, cost:best};
+}
+function seedRoute(indices, mat, meta, departMin, roundTrip){
+  // 有时间要求的先排（deadline 越早越先），其余按离仓距离远→近
+  const ordered = indices.slice().sort((a,b)=>{
+    const la=(meta[a]&&meta[a].l!=null)?meta[a].l:1e9, lb=(meta[b]&&meta[b].l!=null)?meta[b].l:1e9;
+    if(la!==lb) return la-lb;
+    return mat[0][b]-mat[0][a];
+  });
+  let seq=[];
+  for(const idx of ordered){
+    const {pos}=bestInsertion(seq, idx, mat, meta, departMin, roundTrip);
+    seq.splice(pos,0,idx);
+  }
+  return seq;
+}
+function improveRoute(seq, mat, meta, departMin, roundTrip){
+  if(seq.length<2) return seq;
+  let cur=seq.slice(), curCost=simulateRoute(cur,mat,meta,departMin,roundTrip).cost, improved=true, guard=0;
+  while(improved && guard++<30){
+    improved=false;
+    // 2-opt：反转区段
+    for(let i=0;i<cur.length-1;i++) for(let j=i+1;j<cur.length;j++){
+      const s2=cur.slice(0,i).concat(cur.slice(i,j+1).reverse(), cur.slice(j+1));
+      const c=simulateRoute(s2,mat,meta,departMin,roundTrip).cost;
+      if(c<curCost-0.01){ cur=s2; curCost=c; improved=true; }
+    }
+    // or-opt：单站搬移
+    for(let i=0;i<cur.length;i++){
+      const rest=cur.slice(0,i).concat(cur.slice(i+1));
+      const {pos,cost}=bestInsertion(rest, cur[i], mat, meta, departMin, roundTrip);
+      if(cost<curCost-0.01){ rest.splice(pos,0,cur[i]); cur=rest; curCost=cost; improved=true; }
+    }
+  }
+  return cur;
+}
+function sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip){
+  const auto=[], byDriver=Array.from({length:K},()=>[]);
+  for(let i=1;i<pts.length;i++){
+    const d=locks[i];
+    if(d!=null && d>=0 && d<K) byDriver[d].push(i); else auto.push(i);
+  }
+  if(!auto.length) return byDriver;
+  const depot=pts[0];
+  const ang=i=>Math.atan2(pts[i].lat-depot.lat, pts[i].lng-depot.lng);
+  const w=i=>((meta[i]&&meta[i].service)||0) + mat[0][i]/60*0.6;
+  const sorted=auto.slice().sort((a,b)=>ang(a)-ang(b));
+  const totalW = sorted.reduce((s,i)=>s+w(i),0) + byDriver.reduce((s,g)=>s+g.reduce((x,i)=>x+w(i),0),0);
+  const target = totalW/K;
+  let best=null, bestCost=Infinity;
+  const R=Math.min(10, sorted.length);
+  for(let r=0;r<R;r++){
+    const rot=sorted.slice(Math.round(r*sorted.length/R)).concat(sorted.slice(0,Math.round(r*sorted.length/R)));
+    const groups=byDriver.map(g=>g.slice());
+    let gi=0, acc=groups[0].reduce((s,i)=>s+w(i),0);
+    for(const idx of rot){
+      if(gi<K-1 && acc+w(idx)/2 > target){ gi++; acc=groups[gi].reduce((s,i)=>s+w(i),0); }
+      groups[gi].push(idx); acc+=w(idx);
+    }
+    // 快速评分：只用种子解
+    let cost=0;
+    for(const g of groups){
+      const seq=seedRoute(g, mat, meta, departMin, roundTrip);
+      cost+=simulateRoute(seq,mat,meta,departMin,roundTrip).cost;
+    }
+    if(cost<bestCost){ bestCost=cost; best=groups; }
+  }
+  return best;
+}
+function interImprove(routes, mat, meta, departMin, roundTrip, locks){
+  const K=routes.length;
+  const cost=r=>simulateRoute(r,mat,meta,departMin,roundTrip).cost;
+  let guard=0, improved=true;
+  while(improved && guard++<4){
+    improved=false;
+    for(let a=0;a<K;a++){
+      for(let pi=0;pi<routes[a].length;pi++){
+        const idx=routes[a][pi];
+        if(locks[idx]!=null) continue;
+        const withoutCost=cost(routes[a].slice(0,pi).concat(routes[a].slice(pi+1)));
+        const baseA=cost(routes[a]);
+        let bestDelta=-0.01, bestB=-1, bestPos=-1;
+        for(let b=0;b<K;b++){
+          if(b===a) continue;
+          const baseB=cost(routes[b]);
+          const ins=bestInsertion(routes[b], idx, mat, meta, departMin, roundTrip);
+          const delta=(withoutCost-baseA)+(ins.cost-baseB);
+          if(delta<bestDelta){ bestDelta=delta; bestB=b; bestPos=ins.pos; }
+        }
+        if(bestB>=0){
+          routes[a].splice(pi,1);
+          routes[bestB].splice(bestPos,0,idx);
+          pi--; improved=true;
+        }
+      }
+    }
+  }
+  return routes;
+}
+function solvePlan(pts, mat, meta, K, locks, departMin, roundTrip){
+  let groups=sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip);
+  let routes=groups.map(g=>improveRoute(seedRoute(g, mat, meta, departMin, roundTrip), mat, meta, departMin, roundTrip));
+  routes=interImprove(routes, mat, meta, departMin, roundTrip, locks);
+  routes=routes.map(r=>improveRoute(r, mat, meta, departMin, roundTrip));
+  return routes.map(seq=>({seq, sim:simulateRoute(seq, mat, meta, departMin, roundTrip)}));
+}
+function simulateWithLegs(seq, legsSec, meta, departMin, roundTrip){
+  // 用 Google 回传的实际各段时间重算 ETA
+  let t=departMin, wait=0, late=0, driveSec=0;
+  const arr=[];
+  for(let i=0;i<seq.length;i++){
+    const leg=legsSec[i]||0; driveSec+=leg; t+=leg/60;
+    const m=meta[seq[i]]||{}, arrival=t;
+    let w=0;
+    if(m.e!=null&&t<m.e){ w=m.e-t; wait+=w; t=m.e; }
+    let lb=0;
+    if(m.l!=null&&arrival>m.l){ lb=arrival-m.l; late+=lb; }
+    arr.push({idx:seq[i], arrival, begin:t, waitMin:w, lateMin:lb});
+    t+=(m.service!=null?m.service:0);
+  }
+  if(roundTrip&&seq.length){ const back=legsSec[seq.length]||0; driveSec+=back; t+=back/60; }
+  return {arr, finish:t, driveSec, waitMin:wait, lateMin:late};
+}
+/*===SOLVER-END===*/
+/* ============================================================
+   5. Google Routes API（即时路况）
+   ============================================================ */
+const ROUTES_URL='https://routes.googleapis.com/directions/v2:computeRoutes';
+const MATRIX_URL='https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix';
+function wp(p){ return {location:{latLng:{latitude:p.lat, longitude:p.lng}}}; }
+function durSec(d){ return d? parseFloat(String(d).replace('s','')) : 0; }
+async function routesPost(url, body, fieldMask){
+  const res=await fetch(url,{method:'POST',headers:{
+    'Content-Type':'application/json',
+    'X-Goog-Api-Key':state.settings.apiKey,
+    'X-Goog-FieldMask':fieldMask
+  },body:JSON.stringify(body)});
+  const text=await res.text();
+  let data; try{ data=JSON.parse(text); }catch(e){ data=null; }
+  if(!res.ok){
+    const msg=(data&&data.error&&data.error.message)||text||('HTTP '+res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+// 固定顺序：回传每段实际（含路况）秒数、距离、线形
+async function fetchRouteFixed(ptsSeq, departDate, roundTrip){
+  // ptsSeq = [depot, s1..sn]；分段处理超过 25 个中途点的情况
+  const stops=ptsSeq.slice(1);
+  const legsSec=[], legsDist=[], path=[];
+  let segStart=ptsSeq[0], remaining=stops.slice(), t=departDate.getTime();
+  while(remaining.length){
+    const chunk=remaining.splice(0,24);
+    const last=chunk[chunk.length-1];
+    const isFinal=remaining.length===0;
+    const dest=(isFinal&&roundTrip)? ptsSeq[0] : last;
+    const inter=(isFinal&&roundTrip)? chunk : chunk.slice(0,-1);
+    const body={
+      origin:wp(segStart), destination:wp(dest),
+      intermediates:inter.map(wp),
+      travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
+      departureTime:new Date(Math.max(t, Date.now()+60000)).toISOString(),
+      languageCode:'zh-TW'
+    };
+    const data=await routesPost(ROUTES_URL, body,
+      'routes.duration,routes.distanceMeters,routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline');
+    const r=data.routes&&data.routes[0];
+    if(!r) throw new Error('Google 未回传路线');
+    for(const leg of (r.legs||[])){
+      legsSec.push(durSec(leg.duration));
+      legsDist.push(leg.distanceMeters||0);
+      if(leg.polyline&&leg.polyline.encodedPolyline) path.push(...decodePolyline(leg.polyline.encodedPolyline));
+      t+=durSec(leg.duration)*1000;
+    }
+    segStart=last;
+  }
+  return {legsSec, legsDist, path};
+}
+// 让 Google 自动排序（无时间要求、回仓、≤24 站时使用）
+async function fetchRouteOptimized(depot, stopPts, departDate){
+  const body={
+    origin:wp(depot), destination:wp(depot),
+    intermediates:stopPts.map(wp),
+    travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
+    optimizeWaypointOrder:true,
+    departureTime:new Date(Math.max(departDate.getTime(), Date.now()+60000)).toISOString(),
+    languageCode:'zh-TW'
+  };
+  const data=await routesPost(ROUTES_URL, body,
+    'routes.duration,routes.distanceMeters,routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline,routes.optimizedIntermediateWaypointIndex');
+  const r=data.routes&&data.routes[0];
+  if(!r) throw new Error('Google 未回传路线');
+  const order=r.optimizedIntermediateWaypointIndex||stopPts.map((_,i)=>i);
+  const legsSec=(r.legs||[]).map(l=>durSec(l.duration));
+  const legsDist=(r.legs||[]).map(l=>l.distanceMeters||0);
+  const path=[];
+  for(const leg of (r.legs||[])) if(leg.polyline&&leg.polyline.encodedPolyline) path.push(...decodePolyline(leg.polyline.encodedPolyline));
+  return {order, legsSec, legsDist, path};
+}
+// 高精准模式：完整距离矩阵（含路况），每次调用 ≤625 元素
+async function fetchMatrix(pts, departDate, onProgress){
+  const P=pts.length, mat=Array.from({length:P},()=>new Array(P).fill(0));
+  const chunk=Math.max(1, Math.floor(625/P));
+  let done=0;
+  for(let o=0;o<P;o+=chunk){
+    const oIdx=[]; for(let i=o;i<Math.min(o+chunk,P);i++) oIdx.push(i);
+    const body={
+      origins:oIdx.map(i=>({waypoint:wp(pts[i])})),
+      destinations:pts.map(p=>({waypoint:wp(p)})),
+      travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
+      departureTime:new Date(Math.max(departDate.getTime(), Date.now()+60000)).toISOString()
+    };
+    const data=await routesPost(MATRIX_URL, body,
+      'originIndex,destinationIndex,duration,distanceMeters,condition');
+    const items=Array.isArray(data)?data:[data];
+    for(const el of items){
+      if(el==null||el.originIndex==null) continue;
+      const gi=oIdx[el.originIndex], gj=el.destinationIndex;
+      if(el.condition==='ROUTE_EXISTS'&&el.duration) mat[gi][gj]=durSec(el.duration);
+      else if(gi!==gj) mat[gi][gj]=Math.round(haversineKm(pts[gi],pts[gj])*1.32/50*3600);
+    }
+    done+=oIdx.length;
+    if(onProgress) onProgress(done/P);
+  }
+  return mat;
+}
+
+/* ============================================================
+   6. 规划流程
+   ============================================================ */
+function setProgress(p, msg){
+  $('progressWrap').style.display = p==null?'none':'block';
+  if(p!=null) $('progressBar').style.width=Math.round(p*100)+'%';
+  $('planStatus').textContent = msg||'';
+}
+function waitGeocodes(){
+  return new Promise((resolve)=>{
+    const check=()=>{
+      if(!geoQueue.length && !geoBusy) resolve();
+      else setTimeout(check, 250);
+    };
+    check();
+  });
+}
+function departDateObj(){
+  const ds=$('departDate').value, ts=$('departTime').value||'07:00';
+  const [h,m]=ts.split(':').map(Number);
+  const d=ds? new Date(ds+'T00:00:00') : new Date();
+  d.setHours(h,m,0,0);
+  return d;
+}
+async function doPlan(){
+  clearAlerts();
+  const s=state.settings;
+  try{
+    if(!s.apiKey){ alertMsg('err','请先在「设置」粘贴 Google Maps API 密钥（申请方式见「说明」）。'); return; }
+    if(!state.mapReady){ alertMsg('err','地图尚未加载完成。若刚输入密钥，请先按「保存设置」，数秒后再试；一直失败的话请检查密钥是否有效。'); return; }
+    readSettingsFromUI();
+    $('btnPlan').disabled=true;
+    setProgress(0.02,'定位仓库…');
+    if(!s.depot){ const ok=await geocodeDepot(); if(!ok) throw new Error('仓库地址无法定位，请修正「出发仓库」。'); }
+    const stops=state.stops;
+    if(!stops.length) throw new Error('还没有任何送货地址。');
+    for(const st of stops) if(st.geo!=='ok' && st.geo!=='wait' && !(st.lat&&st.lng)) geocodeStop(st);
+    setProgress(0.06,'定位地址中…'); pumpGeo();
+    await waitGeocodes();
+    const bad=stops.filter(st=>st.geo!=='ok');
+    if(bad.length) throw new Error('有 '+bad.length+' 个地址无法定位（红字标示），请修正后再规划。');
+
+    let depart=departDateObj();
+    const now=new Date();
+    if(depart.getTime()<now.getTime()-60000){
+      alertMsg('warn','出发时间已过，改用「现在」规划（路况以目前即时状况计算）。');
+      depart=new Date(now.getTime()+120000);
+    }
+    const departMin=depart.getHours()*60+depart.getMinutes();
+    const K=Math.max(1, Math.min(8, s.numDrivers));
+    const pts=[{lat:s.depot.lat,lng:s.depot.lng}].concat(stops.map(st=>({lat:st.lat,lng:st.lng})));
+    const meta=[null].concat(stops.map(st=>({
+      e:st.earliest!=null?st.earliest:null,
+      l:st.latest!=null?st.latest:null,
+      service:st.service!=null?st.service:s.defaultService
+    })));
+    const locks=[null].concat(stops.map(st=>{
+      const d=st.driverLock;
+      return (d!=null&&d!==''&&+d>=0&&+d<K)? +d : null;
+    }));
+
+    // 1) 距离矩阵（估算或 Google 实测）
+    let mat;
+    if(s.matrixMode){
+      setProgress(0.1,'向 Google 取得含路况的距离矩阵…');
+      mat=await fetchMatrix(pts, depart, p=>setProgress(0.1+p*0.35,'距离矩阵 '+Math.round(p*100)+'%…'));
+    }else{
+      mat=estimateMatrix(pts, departMin);
+    }
+
+    // 2) 分配 + 排序
+    setProgress(0.5,'分配司机并排序站点…');
+    await new Promise(r=>setTimeout(r,30));
+    let routes=solvePlan(pts, mat, meta, K, locks, departMin, s.roundTrip);
+
+    // 3) 逐条路线向 Google 取得实际路况 ETA（必要时修正）
+    const planRoutes=[];
+    for(let d=0;d<K;d++){
+      let seq=routes[d].seq;
+      const label=s.driverNames[d]||('车 '+(d+1));
+      if(!seq.length){ planRoutes.push({driver:d, name:label, seq:[], eta:null, path:[], totalSec:0, totalMeters:0}); continue; }
+      setProgress(0.55+0.4*(d/K),'取得 '+label+' 的即时路况路线…');
+      const hasWin=seq.some(i=>meta[i].e!=null||meta[i].l!=null);
+      let legsSec, legsDist, path;
+      if(!s.matrixMode && !hasWin && s.roundTrip && seq.length>=2 && seq.length<=24){
+        // 没有时间要求 → 直接让 Google 以即时路况排最佳顺序
+        const r=await fetchRouteOptimized(pts[0], seq.map(i=>pts[i]), depart);
+        seq=r.order.map(k=>seq[k]);
+        legsSec=r.legsSec; legsDist=r.legsDist; path=r.path;
+      }else{
+        let r=await fetchRouteFixed([pts[0]].concat(seq.map(i=>pts[i])), depart, s.roundTrip);
+        let sim=simulateWithLegs(seq, r.legsSec, meta, departMin, s.roundTrip);
+        if(!s.matrixMode && sim.lateMin>1){
+          // 用实测/估算比值校正该路线的矩阵，重排一次再验证
+          const est=simulateRoute(seq, mat, meta, departMin, s.roundTrip);
+          const ratio=est.driveSec>0? sim.driveSec/est.driveSec : 1;
+          const mat2=mat.map(row=>row.map(v=>Math.round(v*ratio)));
+          const seq2=improveRoute(seq.slice(), mat2, meta, departMin, s.roundTrip);
+          if(seq2.join()!==seq.join()){
+            const r2=await fetchRouteFixed([pts[0]].concat(seq2.map(i=>pts[i])), depart, s.roundTrip);
+            const sim2=simulateWithLegs(seq2, r2.legsSec, meta, departMin, s.roundTrip);
+            if(sim2.lateMin<sim.lateMin){ seq=seq2; r=r2; sim=sim2; }
+          }
+        }
+        legsSec=r.legsSec; legsDist=r.legsDist; path=r.path;
+      }
+      const eta=simulateWithLegs(seq, legsSec, meta, departMin, s.roundTrip);
+      planRoutes.push({driver:d, name:label, seq, eta, legsSec, path,
+        totalSec:legsSec.reduce((a,b)=>a+b,0),
+        totalMeters:(legsDist||[]).reduce((a,b)=>a+b,0)});
+    }
+    state.plan={routes:planRoutes, departMin, departDate:depart, stopsSnapshot:stops.map(x=>({...x})), meta};
+    setProgress(null,'');
+    renderPlan(); drawPlanOnMap();
+    const lateTotal=planRoutes.reduce((a,r)=>a+(r.eta?r.eta.lateMin:0),0);
+    if(lateTotal>1) alertMsg('warn','⚠️ 依目前路况，有站点会比要求时间晚到（结果中以红色标示）。可考虑提早出发、增加司机，或指定该站给特定司机。',true);
+    else alertMsg('ok','✅ 路线规划完成，所有时间要求都能达成。');
+  }catch(err){
+    setProgress(null,'');
+    let hint='';
+    const m=String(err&&err.message||err);
+    if(/API key|denied|PERMISSION/i.test(m)) hint='<br><span class="hint">请检查：密钥是否正确、项目是否已激活 Routes API／Maps JavaScript API／Geocoding API、是否已激活计费。</span>';
+    alertMsg('err','规划失败：'+esc(m)+hint, true);
+  }finally{
+    $('btnPlan').disabled=false;
+  }
+}
+/* ============================================================
+   7. 站点管理 UI
+   ============================================================ */
+function addStop(data){
+  const s=state.settings;
+  const stop={
+    id:uid(),
+    address:(data.address||'').trim(),
+    name:(data.name||'').trim(),
+    earliest:data.earliest!=null?data.earliest:null,
+    latest:data.latest!=null?data.latest:null,
+    service:(data.service===''||data.service==null||isNaN(+data.service))?null:Math.max(0,+data.service),
+    driverLock:(data.driverLock!=null&&data.driverLock!=='')?+data.driverLock:null,
+    geo:'', geoLabel:''
+  };
+  if(!stop.address) return null;
+  state.stops.push(stop);
+  geocodeStop(stop);
+  saveStops(); renderStops();
+  return stop;
+}
+function renderStops(){
+  const w=$('stopsWrap');
+  if(!state.stops.length){ w.innerHTML='<div class="hint" style="margin-top:10px">尚未加入地址。</div>'; saveStops(); return; }
+  const s=state.settings;
+  const drvOpts=(sel)=>{
+    let h='<option value="">自动</option>';
+    for(let i=0;i<s.numDrivers;i++)
+      h+='<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(s.driverNames[i]||('车 '+(i+1)))+'</option>';
+    return h;
+  };
+  let html='<div class="row" style="margin-top:10px;justify-content:space-between">'
+    +'<b>共 '+state.stops.length+' 站</b>'
+    +'<span class="row"><button class="small" id="btnRegeoAll">全部重新定位</button>'
+    +'<button class="small danger" id="btnClearStops">清空</button></span></div>';
+  html+='<table class="stops"><thead><tr><th>#</th><th>地址</th><th>客户</th><th>最早到</th><th>最晚到</th><th>卸货(分)</th><th>司机</th><th></th></tr></thead><tbody>';
+  state.stops.forEach((st,i)=>{
+    const geoCls=st.geo==='ok'?'ok':(st.geo==='err'?'err':'wait');
+    const geoTxt=st.geo==='ok'?'✔ '+esc(st.geoLabel):(st.geo==='err'?'✖ '+esc(st.geoLabel):(st.geo==='wait'?'⏳ 定位中…':''));
+    html+='<tr data-id="'+st.id+'">'
+      +'<td>'+(i+1)+'</td>'
+      +'<td class="addr"><input type="text" data-f="address" value="'+esc(st.address)+'">'
+      +(geoTxt?'<div class="geo '+geoCls+'">'+geoTxt+'</div>':'')+'</td>'
+      +'<td style="min-width:90px"><input type="text" data-f="name" value="'+esc(st.name)+'"></td>'
+      +'<td><input type="time" data-f="earliest" value="'+(st.earliest!=null?fmtHM(st.earliest).slice(0,5):'')+'" style="width:88px"></td>'
+      +'<td><input type="time" data-f="latest" value="'+(st.latest!=null?fmtHM(st.latest).slice(0,5):'')+'" style="width:88px"></td>'
+      +'<td><input type="number" min="0" data-f="service" value="'+(st.service!=null?st.service:'')+'" placeholder="'+s.defaultService+'" style="width:64px"></td>'
+      +'<td><select data-f="driverLock">'+drvOpts(st.driverLock)+'</select></td>'
+      +'<td><button class="small danger" data-f="del">✖</button></td>'
+      +'</tr>';
+  });
+  html+='</tbody></table>';
+  w.innerHTML=html;
+  $('btnClearStops').onclick=()=>{ if(confirm('确定要清空全部地址？')){ state.stops=[]; saveStops(); renderStops(); drawStopsOnMap(); } };
+  $('btnRegeoAll').onclick=()=>{ state.stops.forEach(st=>{ st.geo=''; geocodeStop(st); }); pumpGeo(); };
+  saveStops();
+  if(state.mapReady && !state.plan) drawStopsOnMap();
+}
+$('stopsWrap').addEventListener('change', e=>{
+  const tr=e.target.closest('tr[data-id]'); if(!tr) return;
+  const st=state.stops.find(x=>x.id===tr.dataset.id); if(!st) return;
+  const f=e.target.dataset.f;
+  if(f==='address'){ st.address=e.target.value.trim(); st.geo=''; st.geoLabel=''; geocodeStop(st); pumpGeo(); }
+  else if(f==='name') st.name=e.target.value.trim();
+  else if(f==='earliest') st.earliest=parseHM(e.target.value);
+  else if(f==='latest') st.latest=parseHM(e.target.value);
+  else if(f==='service') st.service=e.target.value===''?null:Math.max(0,+e.target.value);
+  else if(f==='driverLock') st.driverLock=e.target.value===''?null:+e.target.value;
+  saveStops(); renderStops();
+});
+$('stopsWrap').addEventListener('click', e=>{
+  if(e.target.dataset.f==='del'){
+    const tr=e.target.closest('tr[data-id]');
+    state.stops=state.stops.filter(x=>x.id!==tr.dataset.id);
+    saveStops(); renderStops(); drawStopsOnMap();
+  }
+});
+
+/* 粘贴清单 */
+$('btnParsePaste').onclick=()=>{
+  const lines=$('pasteBox').value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+  let n=0, badWin=0;
+  for(const line of lines){
+    const parts=line.split(/\s*[|\t]\s*/);
+    const win=parseWindow(parts[2]||'');
+    if(win.bad) badWin++;
+    if(addStop({address:parts[0], name:parts[1]||'', earliest:win.earliest, latest:win.latest, service:parts[3]})) n++;
+  }
+  if(n){ $('pasteBox').value=''; alertMsg('ok','已加入 '+n+' 站'+(badWin?('；有 '+badWin+' 笔时间格式无法辨识，已当作不限时间。'):'。')); }
+  pumpGeo();
+};
+/* 逐笔输入 */
+$('btnAddSingle').onclick=()=>{
+  const st=addStop({address:$('sAddr').value, name:$('sName').value,
+    earliest:parseHM($('sEarliest').value), latest:parseHM($('sLatest').value), service:$('sService').value});
+  if(st){ ['sAddr','sName','sService','sEarliest','sLatest'].forEach(id=>$(id).value=''); $('sAddr').focus(); }
+};
+/* 导入文件 */
+$('btnTemplate').onclick=()=>{
+  const csv='地址,客户,最早到达,最晚到达,卸货分钟,指定司机\n'
+    +'"1550 E Slauson Ave, Los Angeles, CA 90011",ACME Foods,,12:00,15,\n'
+    +'"800 N Haven Ave, Ontario, CA 91764",好味餐厅,09:30,11:00,10,司机 1\n'
+    +'"2350 S Garey Ave, Pomona, CA 91766",,,,,\n';
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='送货地址范本.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+};
+function headerMap(h){
+  h=String(h||'').trim().toLowerCase();
+  if(/地址|address/.test(h)) return 'address';
+  if(/客户|客戶|customer|name|店名/.test(h)) return 'name';
+  if(/最早|earliest|after/.test(h)) return 'earliest';
+  if(/最晚|latest|deadline|要求|before/.test(h)) return 'latest';
+  if(/卸货|卸貨|service|停留|分钟|分鐘/.test(h)) return 'service';
+  if(/司机|司機|driver/.test(h)) return 'driver';
+  return null;
+}
+function cellTime(v){
+  if(v==null||v==='') return null;
+  if(typeof v==='number') return Math.round((v%1)*1440);        // Excel 时间序号
+  const w=parseWindow(String(v));
+  return w.latest!=null?w.latest:w.earliest;
+}
+function importRows(rows){
+  if(!rows.length){ alertMsg('err','文件是空的。'); return; }
+  const heads=rows[0].map(headerMap);
+  if(!heads.includes('address')){ alertMsg('err','找不到「地址」栏，请确认第一列是标题列。'); return; }
+  let n=0;
+  const s=state.settings;
+  for(let r=1;r<rows.length;r++){
+    const row=rows[r]; const o={};
+    heads.forEach((h,c)=>{ if(h) o[h]=row[c]; });
+    if(!o.address||!String(o.address).trim()) continue;
+    let drv=null;
+    if(o.driver!=null&&String(o.driver).trim()!==''){
+      const dv=String(o.driver).trim();
+      const byName=s.driverNames.findIndex(x=>x.trim()===dv);
+      if(byName>=0) drv=byName;
+      else if(/^\d+$/.test(dv)&&+dv>=1&&+dv<=8) drv=+dv-1;
+    }
+    let e=null,l=null;
+    if(o.earliest!=null&&o.earliest!==''){ e=typeof o.earliest==='number'?Math.round((o.earliest%1)*1440):(parseWindow(String(o.earliest)).earliest??parseHM(String(o.earliest).trim())); }
+    if(o.latest!=null&&o.latest!==''){ l=cellTime(o.latest); }
+    if(addStop({address:String(o.address), name:o.name!=null?String(o.name):'', earliest:e, latest:l,
+      service:(o.service!=null&&o.service!=='')?+o.service:'', driverLock:drv})) n++;
+  }
+  alertMsg(n?'ok':'err', n?('已导入 '+n+' 站。'):'没有导入任何数据列。');
+  pumpGeo();
+}
+$('fileInput').addEventListener('change', async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  try{
+    if(/\.(xlsx|xls)$/i.test(file.name)){
+      if(!window.XLSX){
+        setProgress(0.3,'加载 Excel 解析器…');
+        await new Promise((res,rej)=>{ const sc=document.createElement('script');
+          sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+          sc.onload=res; sc.onerror=()=>rej(new Error('无法加载 Excel 解析器（需要网络连接）')); document.head.appendChild(sc); });
+        setProgress(null,'');
+      }
+      const buf=await file.arrayBuffer();
+      const wb=XLSX.read(buf,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      importRows(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}));
+    }else{
+      importRows(parseCSV(await file.text()));
+    }
+  }catch(err){ setProgress(null,''); alertMsg('err','导入失败：'+esc(err.message)); }
+  e.target.value='';
+});
+
+/* ============================================================
+   8. 结果呈现
+   ============================================================ */
+function windowText(m){
+  if(!m) return '';
+  if(m.e!=null&&m.l!=null) return fmtHM(m.e)+'–'+fmtHM(m.l);
+  if(m.l!=null) return fmtHM(m.l)+' 前';
+  if(m.e!=null) return fmtHM(m.e)+' 后';
+  return '';
+}
+function navLinks(route){
+  const s=state.settings, plan=state.plan;
+  const pts=[{lat:s.depot.lat,lng:s.depot.lng}]
+    .concat(route.seq.map(i=>({lat:plan.stopsSnapshot[i-1].lat, lng:plan.stopsSnapshot[i-1].lng})));
+  if(s.roundTrip) pts.push({lat:s.depot.lat,lng:s.depot.lng});
+  const links=[]; let start=0;
+  while(start<pts.length-1){
+    // Google 通用网址每段最多 9 个中途点。原本写 start+10 会送出 10 个，
+    // 超过上限 Google 会「静默截断」——多的客户直接消失，没有错误也没有提示。
+    const end=Math.min(start+9, pts.length-1);
+    const o=pts[start], d=pts[end];
+    const wps=pts.slice(start+1,end).map(p=>p.lat.toFixed(6)+','+p.lng.toFixed(6)).join('|');
+    let url='https://www.google.com/maps/dir/?api=1&origin='+o.lat.toFixed(6)+','+o.lng.toFixed(6)
+      +'&destination='+d.lat.toFixed(6)+','+d.lng.toFixed(6)+'&travelmode=driving';
+    if(wps) url+='&waypoints='+encodeURIComponent(wps);
+    links.push(url);
+    start=end;
+  }
+  return links;
+}
+/* 逐站单点导航连结 —— 司机实际使用的工具。
+   刻意不带 origin：Google 文件写明 dir_action=navigate 在「起点离目前位置不近」时
+   会退化成路线预览而不是导航。带上仓库当起点的话，司机在第三站点开会看到一张
+   从仓库画起的预览图。不带 origin 就从车子现在的位置直接开始导航，而且卸完货
+   再点一次也不会乱。api=1 是必要的，少了它所有参数都会被忽略。 */
+function stopNavLinks(route){
+  const plan=state.plan;
+  return route.eta.arr.map((a,k)=>{
+    const st=plan.stopsSnapshot[a.idx-1];
+    const ll=st.lat.toFixed(6)+','+st.lng.toFixed(6);
+    return {
+      n:k+1,
+      label:(st.name||st.address),
+      google:'https://www.google.com/maps/dir/?api=1&destination='+ll+'&travelmode=driving&dir_action=navigate',
+      apple:'https://maps.apple.com/directions?destination='+ll+'&mode=driving'
+    };
+  });
+}
+/* Apple 地图的多站总览（iOS 18.4+）。waypoint 参数可重复，顺序会被保留。 */
+function appleOverviewLink(route){
+  const s=state.settings, plan=state.plan;
+  const pts=route.seq.map(i=>({lat:plan.stopsSnapshot[i-1].lat, lng:plan.stopsSnapshot[i-1].lng}));
+  if(!pts.length) return '';
+  const fin=s.roundTrip?{lat:s.depot.lat,lng:s.depot.lng}:pts[pts.length-1];
+  const mid=s.roundTrip?pts:pts.slice(0,-1);
+  let u='https://maps.apple.com/directions?source='+s.depot.lat.toFixed(6)+','+s.depot.lng.toFixed(6)
+       +'&destination='+fin.lat.toFixed(6)+','+fin.lng.toFixed(6);
+  mid.forEach(p=>{ u+='&waypoint='+p.lat.toFixed(6)+','+p.lng.toFixed(6); });
+  return u+'&mode=driving';
+}
+function itineraryText(route){
+  const plan=state.plan, s=state.settings;
+  const lines=[];
+  lines.push('【'+route.name+'】'+plan.departDate.getFullYear()+'-'+pad2(plan.departDate.getMonth()+1)+'-'+pad2(plan.departDate.getDate())
+    +'  '+fmtHM(plan.departMin)+' 从仓库出发（'+s.depotAddress+'）');
+  route.eta.arr.forEach((a,k)=>{
+    const st=plan.stopsSnapshot[a.idx-1], m=plan.meta[a.idx];
+    let line=(k+1)+'. '+fmtHM(a.arrival)+'  '+(st.name?st.name+' — ':'')+st.address;
+    const wt=windowText(m);
+    if(wt) line+='（要求 '+wt+'）';
+    if(a.lateMin>0.5) line+=' ⚠️晚到约 '+Math.round(a.lateMin)+' 分';
+    else if(a.waitMin>0.5) line+='（会提早到，等到 '+fmtHM(a.begin)+' 再卸货）';
+    lines.push(line);
+  });
+  if(s.roundTrip) lines.push('回仓约 '+fmtHM(route.eta.finish));
+  lines.push('总车程 '+fmtDur(route.totalSec)+(route.totalMeters?('，'+fmtKm(route.totalMeters)):''));
+  // 逐站连结排在整份行程最后，一站一行 —— 司机到站后点下一个即可
+  lines.push('');
+  lines.push('— 逐站导航（点开即导航，不必回仓库）—');
+  stopNavLinks(route).forEach(x=>{
+    lines.push(x.n+'. '+x.label);
+    lines.push('   '+x.google);
+  });
+  const links=navLinks(route);
+  lines.push('');
+  lines.push('— 整条路线总览 —');
+  links.forEach((u,i)=>lines.push((links.length>1?('第 '+(i+1)+' 段：'):'')+u));
+  return lines.join('\n');
+}
+function copyText(txt, btn){
+  const done=()=>{ const t=btn.textContent; btn.textContent='✔ 已拷贝'; setTimeout(()=>btn.textContent=t,1500); };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(()=>{ fallback(); });
+  else fallback();
+  function fallback(){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }
+}
+function renderPlan(){
+  const plan=state.plan, s=state.settings, res=$('results');
+  if(!plan){ res.innerHTML=''; return; }
+  let html='<div class="card"><div class="row" style="justify-content:space-between">'
+    +'<b>📋 规划结果</b><span class="row">'
+    +'<span class="hint">'+plan.departDate.getFullYear()+'-'+pad2(plan.departDate.getMonth()+1)+'-'+pad2(plan.departDate.getDate())+' '+fmtHM(plan.departMin)+' 出发</span>'
+    +'<button class="small" id="btnPrint">🖨 打印路线单</button></span></div></div>';
+  plan.routes.forEach(route=>{
+    const color=DRIVER_COLORS[route.driver%DRIVER_COLORS.length];
+    if(!route.seq.length){
+      html+='<div class="card route-card" style="border-left-color:'+color+'"><h3><span class="dot" style="background:'+color+'"></span>'+esc(route.name)+' <span class="meta">本次未指派站点</span></h3></div>';
+      return;
+    }
+    const e=route.eta;
+    html+='<div class="card route-card" style="border-left-color:'+color+'">'
+      +'<h3><span class="dot" style="background:'+color+'"></span>'+esc(route.name)
+      +' <span class="meta">'+route.seq.length+' 站・车程 '+fmtDur(route.totalSec)
+      +(route.totalMeters?('・'+fmtKm(route.totalMeters)):'')
+      +(s.roundTrip?('・回仓 '+fmtHM(e.finish)):'')+'</span></h3>'
+      +'<div class="tools"><button class="small" data-copy="'+route.driver+'">📋 拷贝行程</button>';
+    navLinks(route).forEach((u,i)=>{
+      html+='<a href="'+esc(u)+'" target="_blank" rel="noopener"><button class="small">🧭 导航'+(navLinks(route).length>1?('第 '+(i+1)+' 段'):'')+'</button></a>';
+    });
+    html+='</div><ol class="itin">';
+    html+='<li><span class="eta">'+fmtHM(plan.departMin)+'</span><span class="stopno" style="background:#455a71">出</span><div class="body"><div class="a">仓库出发</div><div class="sub">'+esc(s.depotAddress)+'</div></div></li>';
+    e.arr.forEach((a,k)=>{
+      const st=plan.stopsSnapshot[a.idx-1], m=plan.meta[a.idx];
+      const wt=windowText(m);
+      let badges='';
+      if(wt) badges+='<span class="badge win">要求 '+wt+'</span>';
+      if(a.lateMin>0.5) badges+='<span class="badge late">晚到约 '+Math.round(a.lateMin)+' 分</span>';
+      else if(a.waitMin>0.5) badges+='<span class="badge wait">提早到，等 '+Math.round(a.waitMin)+' 分</span>';
+      else if(wt) badges+='<span class="badge ok">准时</span>';
+      html+='<li><span class="eta">'+fmtHM(a.arrival)+'</span>'
+        +'<span class="stopno" style="background:'+color+'">'+(k+1)+'</span>'
+        +'<div class="body"><div class="a">'+(st.name?esc(st.name):'（未填客户名）')+badges+'</div>'
+        +'<div class="sub">'+esc(st.address)+'・卸货 '+((m.service!=null?m.service:s.defaultService))+' 分</div></div></li>';
+    });
+    if(s.roundTrip) html+='<li><span class="eta">'+fmtHM(e.finish)+'</span><span class="stopno" style="background:#455a71">回</span><div class="body"><div class="a">回到仓库</div></div></li>';
+    html+='</ol>'
+      +'<div class="sumline">等候合计 '+Math.round(e.waitMin)+' 分・'
+      +(e.lateMin>0.5?('<b style="color:var(--bad)">晚到合计 '+Math.round(e.lateMin)+' 分</b>'):'全部符合时间要求')+'</div>'
+      +'</div>';
+  });
+  res.innerHTML=html;
+  $('btnPrint').onclick=()=>window.print();
+  res.querySelectorAll('[data-copy]').forEach(b=>{
+    b.onclick=()=>copyText(itineraryText(plan.routes[+b.dataset.copy]), b);
+  });
+}
+/* ============================================================
+   9. 地图
+   ============================================================ */
+let map=null, mapObjs=[];
+function clearMap(){ mapObjs.forEach(o=>o.setMap(null)); mapObjs=[]; }
+function depotMarker(){
+  if(!state.settings.depot) return;
+  const m=new google.maps.Marker({map, position:state.settings.depot,
+    icon:{path:google.maps.SymbolPath.CIRCLE, scale:11, fillColor:'#12305e', fillOpacity:1, strokeColor:'#fff', strokeWeight:2},
+    label:{text:'仓', color:'#fff', fontSize:'11px', fontWeight:'700'}, title:'仓库', zIndex:1000});
+  mapObjs.push(m);
+}
+function drawStopsOnMap(){
+  if(!state.mapReady) return;
+  clearMap(); state.plan=null; $('results').innerHTML='';
+  depotMarker();
+  const bounds=new google.maps.LatLngBounds();
+  if(state.settings.depot) bounds.extend(state.settings.depot);
+  state.stops.forEach((st,i)=>{
+    if(st.geo!=='ok') return;
+    const m=new google.maps.Marker({map, position:{lat:st.lat,lng:st.lng},
+      icon:{path:google.maps.SymbolPath.CIRCLE, scale:9, fillColor:'#9aa6b5', fillOpacity:.95, strokeColor:'#fff', strokeWeight:2},
+      label:{text:String(i+1), color:'#fff', fontSize:'10px'}, title:st.name||st.address});
+    mapObjs.push(m); bounds.extend({lat:st.lat,lng:st.lng});
+  });
+  if(!bounds.isEmpty()) map.fitBounds(bounds, 40);
+}
+function drawPlanOnMap(){
+  if(!state.mapReady||!state.plan) return;
+  clearMap(); depotMarker();
+  const bounds=new google.maps.LatLngBounds();
+  if(state.settings.depot) bounds.extend(state.settings.depot);
+  const iw=new google.maps.InfoWindow();
+  state.plan.routes.forEach(route=>{
+    const color=DRIVER_COLORS[route.driver%DRIVER_COLORS.length];
+    if(route.path&&route.path.length){
+      const pl=new google.maps.Polyline({map, path:route.path, strokeColor:color, strokeOpacity:.85, strokeWeight:4.5});
+      mapObjs.push(pl);
+    }
+    route.eta&&route.eta.arr.forEach((a,k)=>{
+      const st=state.plan.stopsSnapshot[a.idx-1];
+      const m=new google.maps.Marker({map, position:{lat:st.lat,lng:st.lng},
+        icon:{path:google.maps.SymbolPath.CIRCLE, scale:10, fillColor:color, fillOpacity:1, strokeColor:'#fff', strokeWeight:2},
+        label:{text:String(k+1), color:'#fff', fontSize:'11px', fontWeight:'700'},
+        title:(st.name||st.address)});
+      m.addListener('click',()=>{
+        iw.setContent('<div style="font:13px sans-serif;max-width:240px"><b>'+esc(route.name)+'・第 '+(k+1)+' 站</b><br>'
+          +(st.name?esc(st.name)+'<br>':'')+esc(st.address)+'<br>预计 '+fmtHM(a.arrival)+' 到达'
+          +(a.lateMin>0.5?('<br><b style="color:#d93025">晚到约 '+Math.round(a.lateMin)+' 分</b>'):'')+'</div>');
+        iw.open({map, anchor:m});
+      });
+      mapObjs.push(m); bounds.extend({lat:st.lat,lng:st.lng});
+    });
+  });
+  if(!bounds.isEmpty()) map.fitBounds(bounds, 40);
+}
+/* ============================================================
+   8.5 地图地址搜寻
+   Places API (New) 可用就自动补全；被挡（金钥限制清单没放行）就
+   静默退回 Geocoding，改成按 Enter 搜。使用者不会看到任何报错。
+   ============================================================ */
+let placesOK=null;           // null=还没试过 / true / false
+let placesBlockedAt=0;       // 上次被挡的时间；不永久放弃，60 秒后重试
+const PLACES_RETRY_MS=60000;
+let searchMarker=null;       // 刻意独立于 mapObjs：clearMap() 重画路线时不该清掉搜寻结果
+let suggestItems=[], suggestSel=-1, searchDebounce=null;
+
+function setSearchHint(t){
+  const h=$('mapSearchHint');
+  if(!t){ h.style.display='none'; return; }
+  h.textContent=t; h.style.display='block';
+}
+function hideSuggest(){ $('mapSuggest').style.display='none'; suggestItems=[]; suggestSel=-1; }
+
+async function placesAutocomplete(input){
+  const key=state.settings.apiKey; if(!key) return null;
+  const bias=state.settings.depot||{lat:34.05,lng:-117.6};
+  const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{
+    method:'POST',
+    headers:{'X-Goog-Api-Key':key,'Content-Type':'application/json'},
+    body:JSON.stringify({input, includedRegionCodes:['us'],
+      locationBias:{circle:{center:{latitude:bias.lat,longitude:bias.lng},radius:80000}}})
+  });
+  if(r.status===403||r.status===400){
+    // 只是「现在被挡」，不是「永远不可能」——密钥白名单随时可能被补上，
+    // latch 死了会害使用者非得重新载入页面才看得到自动补全。
+    placesOK=false; placesBlockedAt=Date.now(); return null;
+  }
+  if(!r.ok) return null;
+  placesOK=true;
+  const d=await r.json();
+  return (d.suggestions||[]).map(x=>x.placePrediction).filter(Boolean).slice(0,6);
+}
+async function placeLatLng(placeId){
+  const key=state.settings.apiKey;
+  const r=await fetch('https://places.googleapis.com/v1/places/'+encodeURIComponent(placeId),{
+    headers:{'X-Goog-Api-Key':key,'X-Goog-FieldMask':'formattedAddress,location'}
+  });
+  if(!r.ok) return null;
+  const d=await r.json();
+  if(!d.location) return null;
+  return {address:d.formattedAddress, lat:d.location.latitude, lng:d.location.longitude};
+}
+function geocodeOnce(addr){
+  return new Promise(res=>{
+    if(!geocoder) return res(null);
+    const b=state.settings.depot;
+    const req={address:addr, region:'us'};
+    if(b) req.bounds=new google.maps.LatLngBounds(
+      {lat:b.lat-0.9,lng:b.lng-1.1},{lat:b.lat+0.9,lng:b.lng+1.1});
+    geocoder.geocode(req,(r,st)=>{
+      if(st==='OK'&&r&&r[0]) res({address:r[0].formatted_address,
+        lat:r[0].geometry.location.lat(), lng:r[0].geometry.location.lng()});
+      else res(null);
+    });
+  });
+}
+function showFound(f){
+  if(!f){ setSearchHint('找不到这个地址，换个写法试试'); return; }
+  hideSuggest(); setSearchHint('');
+  if(searchMarker) searchMarker.setMap(null);
+  searchMarker=new google.maps.Marker({map, position:{lat:f.lat,lng:f.lng},
+    animation:google.maps.Animation.DROP, zIndex:2000,
+    icon:{path:google.maps.SymbolPath.CIRCLE, scale:10, fillColor:'#d93025',
+      fillOpacity:1, strokeColor:'#fff', strokeWeight:2.5}});
+  const iw=new google.maps.InfoWindow({content:
+    '<div style="font:13px sans-serif;max-width:250px">'+esc(f.address)
+    +'<br><button id="btnAddFound" class="small" style="margin-top:8px">＋ 加入站点</button></div>'});
+  iw.open({map, anchor:searchMarker});
+  google.maps.event.addListenerOnce(iw,'domready',()=>{
+    const b=document.getElementById('btnAddFound');
+    if(b) b.onclick=()=>{
+      // 先写入定位快取再 addStop —— addStop 内部会呼叫 geocodeStop，
+      // 快取里已经有答案的话它就不会再打一次 Geocoding API。
+      state.geocache[normAddr(f.address)]={lat:f.lat,lng:f.lng,label:f.address}; saveGeocache();
+      const st=addStop({address:f.address, name:'', earliest:null, latest:null, service:'', driverLock:null});
+      if(st){ saveStops(); renderStops(); drawStopsOnMap();
+        alertMsg('ok','已加入：'+esc(f.address)); }
+      iw.close();
+      if(searchMarker){ searchMarker.setMap(null); searchMarker=null; }
+      $('mapSearch').value=''; $('mapSearchClear').style.display='none';
+    };
+  });
+  map.panTo({lat:f.lat,lng:f.lng});
+  if(map.getZoom()<14) map.setZoom(15);
+}
+function renderSuggest(list){
+  const box=$('mapSuggest');
+  if(!list||!list.length){ hideSuggest(); return; }
+  suggestItems=list; suggestSel=-1;
+  box.innerHTML=list.map((x,i)=>{
+    const t=x.structuredFormat||{};
+    const main=(t.mainText&&t.mainText.text)||x.text.text;
+    const sec=(t.secondaryText&&t.secondaryText.text)||'';
+    return '<div data-i="'+i+'"><span class="pin">📍</span><span><span class="main">'
+      +esc(main)+'</span>'+(sec?('<br><span class="sec">'+esc(sec)+'</span>'):'')+'</span></div>';
+  }).join('');
+  box.style.display='block';
+  box.querySelectorAll('div[data-i]').forEach(el=>{
+    el.onclick=async()=>{
+      const x=suggestItems[+el.dataset.i];
+      setSearchHint('定位中…');
+      let f=await placeLatLng(x.placeId);
+      if(!f) f=await geocodeOnce(x.text.text);
+      showFound(f);
+    };
+  });
+}
+function initMapSearch(){
+  $('mapSearchWrap').style.display='block';
+  const inp=$('mapSearch'), clr=$('mapSearchClear');
+  inp.addEventListener('input',()=>{
+    const v=inp.value.trim();
+    clr.style.display=v?'block':'none';
+    clearTimeout(searchDebounce);
+    if(v.length<3){ hideSuggest(); setSearchHint(''); return; }
+    // 被挡超过 60 秒就再试一次；金钥修好了会自动恢复自动补全
+    if(placesOK===false && Date.now()-placesBlockedAt < PLACES_RETRY_MS){
+      setSearchHint('按 Enter 搜索'); return;
+    }
+    if(placesOK===false) placesOK=null;
+    searchDebounce=setTimeout(async()=>{
+      const list=await placesAutocomplete(v);
+      if(placesOK===false){ hideSuggest(); setSearchHint('按 Enter 搜索'); return; }
+      setSearchHint('');
+      renderSuggest(list);
+    },280);
+  });
+  inp.addEventListener('keydown',async e=>{
+    const box=$('mapSuggest'), open=box.style.display==='block';
+    if(e.key==='ArrowDown'&&open){ e.preventDefault();
+      suggestSel=Math.min(suggestSel+1,suggestItems.length-1); markSel(); return; }
+    if(e.key==='ArrowUp'&&open){ e.preventDefault();
+      suggestSel=Math.max(suggestSel-1,-1); markSel(); return; }
+    if(e.key==='Escape'){ hideSuggest(); setSearchHint(''); return; }
+    if(e.key!=='Enter') return;
+    e.preventDefault();
+    if(open&&suggestSel>=0){ box.querySelectorAll('div[data-i]')[suggestSel].click(); return; }
+    const v=inp.value.trim(); if(!v) return;
+    setSearchHint('搜索中…');
+    showFound(await geocodeOnce(v));
+  });
+  function markSel(){
+    $('mapSuggest').querySelectorAll('div[data-i]').forEach((el,i)=>
+      el.classList.toggle('sel', i===suggestSel));
+  }
+  clr.onclick=()=>{ inp.value=''; clr.style.display='none'; hideSuggest(); setSearchHint('');
+    if(searchMarker){ searchMarker.setMap(null); searchMarker=null; } inp.focus(); };
+  document.addEventListener('click',e=>{
+    if(!$('mapSearchWrap').contains(e.target)) hideSuggest();
+  });
+}
+
+let mapsLoadedKey=null;
+window.__mapsReady=function(){
+  state.mapReady=true;
+  $('mapEmpty').style.display='none';
+  const center=state.settings.depot||{lat:34.05,lng:-117.6};
+  map=new google.maps.Map($('map'),{center, zoom:10, mapTypeControl:false, streetViewControl:false, fullscreenControl:true});
+  geocoder=new google.maps.Geocoder();
+  initMapSearch();
+  geocodeDepot().then(()=>{ if(!state.plan) drawStopsOnMap(); });
+  state.stops.forEach(st=>{ if(st.geo!=='ok') geocodeStop(st); });
+  pumpGeo();
+};
+window.gm_authFailure=function(){
+  alertMsg('err','Google 地图验证失败：API 密钥无效、未激活计费，或未激活 Maps JavaScript API。请到「说明」查看申请步骤。', true);
+};
+function loadMapsScript(){
+  const key=state.settings.apiKey;
+  if(!key) return;
+  if(mapsLoadedKey&&mapsLoadedKey!==key){ location.reload(); return; }
+  if(mapsLoadedKey===key) return;
+  mapsLoadedKey=key;
+  const sc=document.createElement('script');
+  sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&callback=__mapsReady&language=zh-CN&region=US&loading=async';
+  sc.async=true;
+  sc.onerror=()=>{
+    mapsLoadedKey=null;
+    alertMsg('err','无法加载 Google 地图。最常见的原因：<br>'
+      +'1️⃣ 你是在<b>预览窗口</b>里打开本工具（例如 Claude 对话中的附件预览）— 请先把文件<b>下载到电脑</b>，再用 Chrome 双击打开。<br>'
+      +'2️⃣ 浏览器装了广告拦截／隐私扩充功能挡住了 Google — 请暂时停用，或用无痕窗口打开试试。<br>'
+      +'3️⃣ 公司网络防火墙挡住 maps.googleapis.com。<br>'
+      +'<button class="small" onclick="location.reload()">🔄 重新加载</button>',true);
+  };
+  document.head.appendChild(sc);
+}
+
+/* ============================================================
+   10. 设置 UI
+   ============================================================ */
+function renderDriverInputs(){
+  const s=state.settings, w=$('driverNames');
+  w.innerHTML='';
+  for(let i=0;i<s.numDrivers;i++){
+    const wrap=document.createElement('span'); wrap.className='row'; wrap.style.gap='4px';
+    const dot=document.createElement('span'); dot.className='dot'; dot.style.background=DRIVER_COLORS[i%DRIVER_COLORS.length];
+    const inp=document.createElement('input'); inp.type='text'; inp.value=s.driverNames[i]||('车 '+(i+1));
+    inp.addEventListener('change',()=>{ s.driverNames[i]=inp.value.trim()||('车 '+(i+1)); saveSettings(); renderStops(); });
+    wrap.appendChild(dot); wrap.appendChild(inp); w.appendChild(wrap);
+  }
+}
+function renderSettings(){
+  const s=state.settings;
+  $('apiKey').value=s.apiKey||'';
+  $('depotAddress').value=s.depotAddress;
+  $('numDrivers').value=s.numDrivers;
+  $('defaultService').value=s.defaultService;
+  $('departTime').value=s.departTime||'07:00';
+  const today=new Date(); const todayStr=today.getFullYear()+'-'+pad2(today.getMonth()+1)+'-'+pad2(today.getDate());
+  $('departDate').value=(s.departDate&&s.departDate>=todayStr)?s.departDate:todayStr;
+  $('chkRoundTrip').checked=s.roundTrip!==false;
+  $('chkMatrixMode').checked=!!s.matrixMode;
+  renderDriverInputs();
+  depotStatusUI();
+}
+function readSettingsFromUI(){
+  const s=state.settings;
+  const newKey=$('apiKey').value.trim();
+  const newDepot=$('depotAddress').value.trim();
+  if(newDepot!==s.depotAddress){ s.depotAddress=newDepot; s.depot=null; }
+  s.apiKey=newKey;
+  s.numDrivers=Math.max(1,Math.min(8, +$('numDrivers').value||3));
+  while(s.driverNames.length<s.numDrivers) s.driverNames.push('司机 '+(s.driverNames.length+1));
+  s.defaultService=Math.max(0,+$('defaultService').value||0);
+  s.departTime=$('departTime').value||'07:00';
+  s.departDate=$('departDate').value;
+  s.roundTrip=$('chkRoundTrip').checked;
+  s.matrixMode=$('chkMatrixMode').checked;
+  saveSettings();
+}
+$('numDrivers').addEventListener('change',()=>{ readSettingsFromUI(); renderDriverInputs(); renderStops(); });
+$('btnSaveSettings').onclick=()=>{
+  readSettingsFromUI();
+  renderDriverInputs(); renderStops();
+  if(state.settings.apiKey){
+    if(!state.mapReady) loadMapsScript();
+    else if(!state.settings.depot) geocodeDepot();
+    else geocodeDepot();
+  }
+  alertMsg('ok','设置已保存。');
+};
+$('btnShowKey').onclick=()=>{
+  const k=$('apiKey');
+  k.type = k.type==='password'?'text':'password';
+  $('btnShowKey').textContent = k.type==='password'?'显示':'隐藏';
+};
+$('btnDepotGeo').onclick=()=>{
+  readSettingsFromUI(); state.settings.depot=null;
+  if(!state.mapReady){ alertMsg('warn','请先粘贴 API 密钥并按「保存设置」加载地图，才能定位。'); return; }
+  geocodeDepot().then(ok=>{ if(ok&&!state.plan) drawStopsOnMap(); });
+};
+$('btnSettings').onclick=()=>{ $('settingsPanel').scrollIntoView({behavior:'smooth'}); };
+/* 分页 */
+document.querySelectorAll('.tabs button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    $('pane-'+b.dataset.tab).classList.add('active');
+  };
+});
+$('btnPlan').onclick=doPlan;
+
+
+/* ============================================================
+   12. 启动
+   ============================================================ */
+renderSettings();
+renderStops();
+if(window.self!==window.top){
+  alertMsg('warn','⚠️ 你正在「预览窗口」里打开本工具，地图无法在这里运作。请先把文件<b>下载</b>到电脑（例如桌面），再用 Chrome 直接双击打开。',true);
+}
+if(state.settings.apiKey) loadMapsScript();
+else setTimeout(()=>alertMsg('warn','没有读到 Google Maps 密钥。部署时由 GitHub Secret 注入；本地开发请建立 .env 后跑 <code>npm run config</code>。也可以在「⚙️ 设置」临时粘贴一把。',true), 400);
+</script>
+</body>
+</html>

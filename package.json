@@ -1,0 +1,12 @@
+{
+  "name": "omni-route-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Omni Ingredients 派车路线规划 —— 多司机、时间窗、即时路况",
+  "type": "module",
+  "scripts": {
+    "config": "node scripts/build-config.mjs",
+    "dev": "npm run config && node --run serve",
+    "serve": "npx --yes http-server . -p 8080 -c-1 -o"
+  }
+}
