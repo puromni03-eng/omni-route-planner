@@ -1230,14 +1230,20 @@ function setSearchHint(t){
 }
 function hideSuggest(){ $('mapSuggest').style.display='none'; suggestItems=[]; suggestSel=-1; }
 
+/* 送货范围：洛杉矶 / 橙县 / 内陆帝国。用矩形而不是圆形，因为圆形的
+   半径上限是 50 公里，而实际客户里 Foothill Ranch 约 65 公里、San Pedro
+   和 Gardena 约 75-80 公里，用圆形会把自家客户排除掉。 */
+const SEARCH_AREA={rectangle:{low:{latitude:33.35,longitude:-118.75},
+                              high:{latitude:34.60,longitude:-116.90}}};
 async function placesAutocomplete(input){
   const key=state.settings.apiKey; if(!key) return null;
-  const bias=state.settings.depot||{lat:34.05,lng:-117.6};
   const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{
     method:'POST',
     headers:{'X-Goog-Api-Key':key,'Content-Type':'application/json'},
+    // locationRestriction 而非 locationBias：bias 只是「偏好」，同名街道会
+    // 把科罗拉多州的结果混进来（实测 "1500 S Milliken" 会跳出 Conifer, CO）。
     body:JSON.stringify({input, includedRegionCodes:['us'],
-      locationBias:{circle:{center:{latitude:bias.lat,longitude:bias.lng},radius:50000}}})
+      locationRestriction:SEARCH_AREA})
   });
   if(r.status===403){
     // 权限问题（金钥没放行 Places）。只是「现在被挡」不是「永远不可能」——
