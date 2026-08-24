@@ -794,10 +794,22 @@ async function doPlan(){
     const K=Math.max(1, Math.min(8, s.numDrivers));
     const pts=[{lat:s.depot.lat,lng:s.depot.lng}].concat(stops.map(st=>({lat:st.lat,lng:st.lng})));
     const meta=[null].concat(stops.map(st=>({
-      e:st.earliest!=null?st.earliest:null,
-      l:st.latest!=null?st.latest:null,
+      e:normEarliest(st.earliest, departMin),
+      l:normLatest(st.latest, departMin),
       service:st.service!=null?st.service:s.defaultService
     })));
+    // 有被判成「隔天」或「已过而忽略」的，明讲出来 —— 不要让使用者
+    // 自己去猜为什么某个时间要求没起作用
+    const wrapped=[], dropped=[];
+    stops.forEach((st,i)=>{
+      const m=meta[i+1];
+      if(st.earliest!=null && m.e==null) dropped.push((st.name||st.address).slice(0,24));
+      else if(st.earliest!=null && m.e!==st.earliest) wrapped.push((st.name||st.address).slice(0,24));
+      if(st.latest!=null && m.l!==st.latest) wrapped.push((st.name||st.address).slice(0,24));
+    });
+    // sticky：这两种提示会实质改变计划，9 秒自动消失等於没讲
+    if(wrapped.length) alertMsg('warn','这些站的时间要求早于出发时间超过 12 小时，已当作<b>隔天</b>：'+esc([...new Set(wrapped)].join('、')), true);
+    if(dropped.length) alertMsg('warn','这些站的「最早到」早于出发时间，出发当下就已满足，<b>已忽略</b>：'+esc([...new Set(dropped)].join('、')), true);
     const locks=[null].concat(stops.map(st=>{
       const d=st.driverLock;
       return (d!=null&&d!==''&&+d>=0&&+d<K)? +d : null;
@@ -992,6 +1004,29 @@ function importRows(rows){
 /* ============================================================
    8. 结果呈现
    ============================================================ */
+/* 时间窗与出发时间都是「距午夜的分钟数」，直接比会在跨午夜时出错。
+   实例（2026-08-23 回报）：21:57 出发、某站「最早到 00:05」，
+   00:05 被当成今天的第 5 分钟 —— 早就过了 —— 于是约束完全失效，
+   还标成「准时・等候 0 分」。静静地说谎比算错更糟。
+
+   但不能一律往后推一天：07:00 出发、最早到 06:00，使用者的意思是
+   「没有实质限制」，推成明天早上六点会产出荒谬的计划。
+   判准用「差多远」：距出发超过 12 小时的才当成隔天。
+
+   最早到与最晚到要分开处理：
+     · 最早到 已过 → 视为无限制（本来就满足了）
+     · 最晚到 已过 → **不可忽略**，那是真的赶不上，要让它照常算迟到 */
+const NEXTDAY_GAP=720;
+function normEarliest(e, departMin){
+  if(e==null) return null;
+  if(e>=departMin) return e;
+  return (departMin-e>NEXTDAY_GAP) ? e+1440 : null;
+}
+function normLatest(l, departMin){
+  if(l==null) return null;
+  if(l>=departMin) return l;
+  return (departMin-l>NEXTDAY_GAP) ? l+1440 : l;   // 保留原值 → 会正确显示迟到
+}
 function windowText(m){
   if(!m) return '';
   if(m.e!=null&&m.l!=null) return fmtHM(m.e)+'–'+fmtHM(m.l);
