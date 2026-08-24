@@ -8,18 +8,36 @@
 :root{
   --bg:#f4f6f9; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
   --brand:#1a5bb8; --brand-ink:#ffffff; --ok:#188038; --warn:#b45309; --bad:#d93025;
+  --shadow:0 1px 2px rgba(15,37,71,.05), 0 6px 20px -10px rgba(15,37,71,.16);
+  --shadow-lg:0 1px 4px rgba(15,37,71,.16), 0 12px 32px -10px rgba(15,37,71,.34);
   --d0:#1a73e8; --d1:#e8710a; --d2:#188038; --d3:#9334e6; --d4:#d93025; --d5:#0d7f8c; --d6:#b0620f; --d7:#5f6368;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#12305e;color:#fff;position:sticky;top:0;z-index:50}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 20px;background:linear-gradient(180deg,#17417c,#102c57);color:#fff;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.07),0 6px 18px -10px rgba(15,37,71,.6)}
 header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.5px}
 header .sub{font-size:12px;opacity:.75}
 .hdr-btns{display:flex;gap:8px}
+/* header 上摆的是「每天都要动」的三样：车辆、日期、出发时间。
+   其余设定（密钥、仓库、卸货默认值）收进弹窗，平常不该占版面。 */
+.hdr-live{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hdr-live .fld{display:flex;align-items:center;gap:6px;font-size:12.5px;opacity:.92}
+.hdr-live input{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);
+  color:#fff;border-radius:6px;padding:5px 7px;font-size:13px}
+.hdr-live input:focus{outline:2px solid rgba(255,255,255,.5);outline-offset:-1px}
+.hdr-live input[type=number]{width:50px}
+.hdr-live input[type=date]{width:142px}
+.hdr-live input[type=time]{width:98px}
+.hdr-live input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.75}
+#driverNames{display:flex;gap:6px;align-items:center}
+#driverNames input{width:74px}
+#driverNames .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto;margin-right:-2px}
+@media (max-width:980px){ header{flex-wrap:wrap} .hdr-live{width:100%;order:3;padding-top:4px} }
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px}
 button:hover{filter:brightness(.97)}
-button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(26,91,184,.28),0 5px 16px -6px rgba(26,91,184,.5)}
+button.primary:hover{filter:brightness(1.07)}
 button.ghost{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
 button.small{padding:3px 8px;font-size:13px;border-radius:6px}
 button.danger{color:var(--bad);border-color:#f3c1bd}
@@ -27,22 +45,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
 main.cols{display:flex;gap:14px;padding:14px;align-items:flex-start}
 .left{flex:0 1 560px;min-width:380px;display:flex;flex-direction:column;gap:14px}
 .right{flex:1 1 auto;position:sticky;top:62px}
-#map{width:100%;height:calc(100vh - 90px);min-height:420px;border-radius:12px;border:1px solid var(--line);background:#e8edf3}
+#map{width:100%;height:calc(100vh - 76px);min-height:420px;border-radius:14px;border:1px solid var(--line);background:#e8edf3;box-shadow:var(--shadow)}
 #mapEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;pointer-events:none}
 /* 地图上的搜寻框 —— 浮在地图左上角，仿 Google Maps 的样式 */
 #mapSearchWrap{position:absolute;top:12px;left:12px;right:12px;max-width:420px;z-index:5}
-#mapSearchBox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:24px;
-  box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0 8px 0 16px;height:44px}
+#mapSearchBox{display:flex;align-items:center;gap:10px;background:#fff;border-radius:26px;
+  box-shadow:var(--shadow-lg);padding:0 8px 0 18px;height:48px;transition:box-shadow .15s}
+#mapSearchBox:focus-within{box-shadow:0 1px 4px rgba(15,37,71,.2),0 14px 36px -10px rgba(15,37,71,.45)}
 #mapSearchBox svg{flex:0 0 18px;opacity:.55}
-#mapSearch{flex:1;border:0;outline:0;font-size:14px;height:42px;background:transparent;color:var(--ink)}
+#mapSearch{flex:1;border:0;outline:0;font-size:14.5px;height:46px;background:transparent;color:var(--ink)}
 #mapSearch::placeholder{color:#9aa0a6}
 #mapSearchClear{border:0;background:transparent;cursor:pointer;font-size:18px;color:#5f6368;
   padding:4px 8px;border-radius:50%;display:none}
 #mapSearchClear:hover{background:#f1f3f4}
 #mapSearchHint{font-size:11px;color:#5f6368;background:rgba(255,255,255,.92);border-radius:6px;
   padding:3px 10px;margin-top:6px;display:none;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-#mapSuggest{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2);
-  margin-top:6px;overflow:hidden;display:none;max-height:300px;overflow-y:auto}
+#mapSuggest{background:#fff;border-radius:14px;box-shadow:var(--shadow-lg);
+  margin-top:8px;overflow:hidden;display:none;max-height:320px;overflow-y:auto}
 #mapSuggest div{padding:11px 16px;cursor:pointer;font-size:13.5px;line-height:1.4;
   border-bottom:1px solid #f1f3f4;display:flex;gap:10px;align-items:flex-start}
 #mapSuggest div:last-child{border-bottom:0}
@@ -50,8 +69,8 @@ main.cols{display:flex;gap:14px;padding:14px;align-items:flex-start}
 #mapSuggest .pin{flex:0 0 auto;opacity:.5;margin-top:1px}
 #mapSuggest .main{font-weight:500}
 #mapSuggest .sec{color:#5f6368;font-size:12.5px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+.card h2{font-size:13.5px;margin:0 0 10px;display:flex;align-items:center;gap:6px;letter-spacing:.02em;color:var(--muted);font-weight:600;text-transform:none}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
 .grid .full{grid-column:1/-1}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
@@ -114,7 +133,6 @@ ol.itin li:last-child{border-bottom:none}
 .kbd{background:#eef2f7;border-radius:4px;padding:1px 6px;font-size:13px}
 #progressWrap{height:6px;background:#e5e9f0;border-radius:4px;overflow:hidden;flex:1;max-width:220px;display:none}
 #progressBar{height:100%;background:var(--brand);width:0%}
-footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
 @media (max-width:1020px){
   main.cols{flex-direction:column}
   .left{min-width:0;flex:1 1 auto;width:100%}
@@ -122,7 +140,7 @@ footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
   #map{height:420px}
 }
 @media print{
-  header,.left>.card,#planBar,.right,footer,#alerts,.route-card .tools,#settingsPanel,#inputCard{display:none !important}
+  header,.left>.card,#planBar,.right,#alerts,.route-card .tools,#settingsModal{display:none !important}
   body{background:#fff}
   main.cols{display:block;padding:0}
   #results{display:block !important}
@@ -135,92 +153,56 @@ footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
 </head>
 <body>
 <header>
-  <div>
-    <h1>🚚 Omni 派车路线规划</h1>
-    <div class="sub">多司机・即时路况・指定到达时间</div>
+  <h1>🚚 Omni 派车路线app</h1>
+  <div class="hdr-live">
+    <span class="fld">车辆 <input type="number" id="numDrivers" min="1" max="8" value="2"></span>
+    <span id="driverNames"></span>
+    <span class="fld">日期 <input type="date" id="departDate"></span>
+    <span class="fld">出发 <input type="time" id="departTime"></span>
   </div>
   <div class="hdr-btns">
-    <button class="ghost" id="btnSettings">⚙️ 设置</button>
+    <button class="ghost" id="btnSettings" title="设置">⚙️</button>
   </div>
 </header>
 <div id="alerts"></div>
+
+<div class="modal" id="settingsModal">
+  <div class="box" style="max-width:560px">
+    <button class="close" id="btnCloseSettings">✕</button>
+    <h2>⚙️ 设置</h2>
+    <div class="grid">
+      <label class="f full"><b>出发仓库（起点＝终点）</b>
+        <div class="row">
+          <input type="text" id="depotAddress" placeholder="例：2121 Maple Privado, Ontario, CA 91761">
+          <button class="small" id="btnDepotGeo">定位</button>
+        </div>
+      </label>
+      <div class="full" id="depotStatus"></div>
+      <label class="f"><b>缺省卸货时间（分钟／站）</b>
+        <input type="number" id="defaultService" min="0" value="10"></label>
+      <label class="f full"><input type="checkbox" id="chkRoundTrip" checked> 送完回仓（来回路线）</label>
+      <label class="f full"><b>Google Maps API 密钥</b>
+        <div class="row">
+          <input type="password" id="apiKey" autocomplete="off" placeholder="部署时自动注入，一般不必动">
+          <button class="small" id="btnShowKey">显示</button>
+        </div>
+        <span class="hint">正常由部署流程注入；这里留着只为临时覆写。</span>
+      </label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="btnSaveSettings">保存设置</button>
+      <span class="hint">设置与定位结果只保存在这台电脑的浏览器里。</span>
+    </div>
+  </div>
+</div>
 <main class="cols">
 <div class="left">
 
-  <section class="card" id="settingsPanel">
-    <h2>⚙️ 设置</h2>
-    <div class="grid">
-      <label class="f full"><b>Google Maps API 密钥</b>
-        <span class="row" style="flex-wrap:nowrap">
-          <input type="password" id="apiKey" placeholder="粘贴你的 API 密钥（见「说明」的申请教学）" autocomplete="off">
-          <button class="small" id="btnShowKey" type="button">显示</button>
-        </span>
-      </label>
-      <label class="f full"><b>出发仓库（起点＝终点）</b>
-        <span class="row" style="flex-wrap:nowrap">
-          <input type="text" id="depotAddress" value="2121 Maple Privado, Ontario, CA 91761">
-          <button class="small" id="btnDepotGeo" type="button">定位</button>
-        </span>
-        <span class="geo wait" id="depotStatus">尚未定位</span>
-      </label>
-      <label class="f"><b>出车数量</b>
-        <input type="number" id="numDrivers" min="1" max="8" value="2">
-      </label>
-      <label class="f"><b>缺省卸货时间（分钟／站）</b>
-        <input type="number" id="defaultService" min="0" max="120" value="10">
-      </label>
-      <div class="full">
-        <div class="hint" style="margin-bottom:4px">车辆名称（可改）</div>
-        <div id="driverNames"></div>
-      </div>
-      <label class="f"><b>出发日期</b><input type="date" id="departDate"></label>
-      <label class="f"><b>出发时间</b><input type="time" id="departTime" value="07:00"></label>
-      <div class="full row">
-        <label class="chk"><input type="checkbox" id="chkRoundTrip" checked> 送完回仓（来回路线）</label>
-        <!-- 高精准模式固定开启，不再让使用者切换。保留隐藏 input，
-             这样读写它的既有程式码（renderSettings / saveSettings）不必改。 -->
-        <input type="checkbox" id="chkMatrixMode" checked hidden>
-      </div>
-      <div class="full row">
-        <button class="primary" id="btnSaveSettings">保存设置</button>
-        <span class="hint">设置与地址定位结果只保存在这台电脑的浏览器里。</span>
-      </div>
-    </div>
-  </section>
 
-  <section class="card" id="inputCard">
-    <h2>📍 送货地址</h2>
-    <div class="tabs">
-      <button class="active" data-tab="paste">粘贴清单</button>
-      <button data-tab="single">逐笔输入</button>
-      <button data-tab="file">导入 CSV / Excel</button>
-    </div>
-    <div class="pane active" id="pane-paste">
-      <textarea id="pasteBox" rows="6" placeholder="一行一笔，用「|」分隔：地址 | 客户名称 | 到达时间要求 | 卸货分钟&#10;范例：&#10;1550 E Slauson Ave, Los Angeles, CA | ACME Foods | 12:00前 | 15&#10;800 N Haven Ave, Ontario, CA | 好味餐厅 | 09:30-11:00&#10;2350 S Garey Ave, Pomona, CA"></textarea>
-      <div class="row" style="margin-top:8px">
-        <button class="primary" id="btnParsePaste">解析并加入</button>
-        <span class="hint">时间格式：<code>12:00前</code>、<code>09:00后</code>、<code>09:30-11:00</code>；没填就代表不限时间。</span>
-      </div>
-    </div>
-    <div class="pane" id="pane-single">
-      <div class="grid">
-        <label class="f full"><b>地址</b><input type="text" id="sAddr" placeholder="例：1550 E Slauson Ave, Los Angeles, CA"></label>
-        <label class="f"><b>客户名称（选填）</b><input type="text" id="sName"></label>
-        <label class="f"><b>卸货分钟（选填）</b><input type="number" id="sService" min="0" placeholder="默认值"></label>
-        <label class="f"><b>最早到达（选填）</b><input type="time" id="sEarliest"></label>
-        <label class="f"><b>最晚到达（选填）</b><input type="time" id="sLatest"></label>
-      </div>
-      <div class="row" style="margin-top:8px"><button class="primary" id="btnAddSingle">加入</button></div>
-    </div>
-    <div class="pane" id="pane-file">
-      <div class="row">
-        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="width:auto">
-        <button class="small" id="btnTemplate">下载 CSV 范本</button>
-      </div>
-      <div class="hint" style="margin-top:6px">
-        字段（第一列为标题，顺序不拘）：<code>地址</code>（必填）、<code>客户</code>、<code>最早到达</code>、<code>最晚到达</code>、<code>卸货分钟</code>、<code>指定司机</code>。也接受英文标题 address / customer / earliest / latest / service / driver。
-      </div>
-    </div>
+
+  <section class="card">
+    <h2>📍 送货站点</h2>
+    <div class="hint" style="margin:-4px 0 8px">在右边地图的搜索框输入地址加入；客户名称、时间要求、卸货分钟可直接在下表修改。</div>
     <div id="stopsWrap"></div>
   </section>
 
@@ -246,7 +228,6 @@ footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
   <div id="mapEmpty">输入 API 密钥并保存设置后，这里会显示地图</div>
 </div>
 </main>
-<footer>Omni Ingredients 内部工具・路况与路线由 Google Maps 平台提供・本页所有数据只存在你的浏览器</footer>
 
 <script>
 "use strict";
@@ -740,7 +721,7 @@ async function doPlan(){
   clearAlerts();
   const s=state.settings;
   try{
-    if(!s.apiKey){ alertMsg('err','请先在「设置」粘贴 Google Maps API 密钥（申请方式见「说明」）。'); return; }
+    if(!s.apiKey){ alertMsg('err','没有 Google Maps 密钥。部署版会自动注入；若在本机开发请建立 .env 后跑 npm run config。'); return; }
     if(!state.mapReady){ alertMsg('err','地图尚未加载完成。若刚输入密钥，请先按「保存设置」，数秒后再试；一直失败的话请检查密钥是否有效。'); return; }
     readSettingsFromUI();
     $('btnPlan').disabled=true;
@@ -917,36 +898,7 @@ $('stopsWrap').addEventListener('click', e=>{
   }
 });
 
-/* 粘贴清单 */
-$('btnParsePaste').onclick=()=>{
-  const lines=$('pasteBox').value.split(/\n/).map(x=>x.trim()).filter(Boolean);
-  let n=0, badWin=0;
-  for(const line of lines){
-    const parts=line.split(/\s*[|\t]\s*/);
-    const win=parseWindow(parts[2]||'');
-    if(win.bad) badWin++;
-    if(addStop({address:parts[0], name:parts[1]||'', earliest:win.earliest, latest:win.latest, service:parts[3]})) n++;
-  }
-  if(n){ $('pasteBox').value=''; alertMsg('ok','已加入 '+n+' 站'+(badWin?('；有 '+badWin+' 笔时间格式无法辨识，已当作不限时间。'):'。')); }
-  pumpGeo();
-};
-/* 逐笔输入 */
-$('btnAddSingle').onclick=()=>{
-  const st=addStop({address:$('sAddr').value, name:$('sName').value,
-    earliest:parseHM($('sEarliest').value), latest:parseHM($('sLatest').value), service:$('sService').value});
-  if(st){ ['sAddr','sName','sService','sEarliest','sLatest'].forEach(id=>$(id).value=''); $('sAddr').focus(); }
-};
-/* 导入文件 */
-$('btnTemplate').onclick=()=>{
-  const csv='地址,客户,最早到达,最晚到达,卸货分钟,指定司机\n'
-    +'"1550 E Slauson Ave, Los Angeles, CA 90011",ACME Foods,,12:00,15,\n'
-    +'"800 N Haven Ave, Ontario, CA 91764",好味餐厅,09:30,11:00,10,司机 1\n'
-    +'"2350 S Garey Ave, Pomona, CA 91766",,,,,\n';
-  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='送货地址范本.csv';
-  document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-};
+
 function headerMap(h){
   h=String(h||'').trim().toLowerCase();
   if(/地址|address/.test(h)) return 'address';
@@ -989,27 +941,6 @@ function importRows(rows){
   alertMsg(n?'ok':'err', n?('已导入 '+n+' 站。'):'没有导入任何数据列。');
   pumpGeo();
 }
-$('fileInput').addEventListener('change', async e=>{
-  const file=e.target.files[0]; if(!file) return;
-  try{
-    if(/\.(xlsx|xls)$/i.test(file.name)){
-      if(!window.XLSX){
-        setProgress(0.3,'加载 Excel 解析器…');
-        await new Promise((res,rej)=>{ const sc=document.createElement('script');
-          sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-          sc.onload=res; sc.onerror=()=>rej(new Error('无法加载 Excel 解析器（需要网络连接）')); document.head.appendChild(sc); });
-        setProgress(null,'');
-      }
-      const buf=await file.arrayBuffer();
-      const wb=XLSX.read(buf,{type:'array'});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      importRows(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}));
-    }else{
-      importRows(parseCSV(await file.text()));
-    }
-  }catch(err){ setProgress(null,''); alertMsg('err','导入失败：'+esc(err.message)); }
-  e.target.value='';
-});
 
 /* ============================================================
    8. 结果呈现
@@ -1396,7 +1327,7 @@ window.__mapsReady=function(){
   pumpGeo();
 };
 window.gm_authFailure=function(){
-  alertMsg('err','Google 地图验证失败：API 密钥无效、未激活计费，或未激活 Maps JavaScript API。请到「说明」查看申请步骤。', true);
+  alertMsg('err','Google 地图加载失败。最常见原因：这个网址不在密钥的 <b>HTTP referrer 允许清单</b>里（例如在本机 localhost 开启，而密钥只允许线上网域）。其次才是密钥无效或未启用 Maps JavaScript API。', true);
 };
 function loadMapsScript(){
   const key=state.settings.apiKey;
@@ -1442,7 +1373,6 @@ function renderSettings(){
   const today=new Date(); const todayStr=today.getFullYear()+'-'+pad2(today.getMonth()+1)+'-'+pad2(today.getDate());
   $('departDate').value=(s.departDate&&s.departDate>=todayStr)?s.departDate:todayStr;
   $('chkRoundTrip').checked=s.roundTrip!==false;
-  $('chkMatrixMode').checked=!!s.matrixMode;
   renderDriverInputs();
   depotStatusUI();
 }
@@ -1453,12 +1383,12 @@ function readSettingsFromUI(){
   if(newDepot!==s.depotAddress){ s.depotAddress=newDepot; s.depot=null; }
   s.apiKey=newKey;
   s.numDrivers=Math.max(1,Math.min(8, +$('numDrivers').value||3));
-  while(s.driverNames.length<s.numDrivers) s.driverNames.push('司机 '+(s.driverNames.length+1));
+  while(s.driverNames.length<s.numDrivers) s.driverNames.push('车 '+(s.driverNames.length+1));
   s.defaultService=Math.max(0,+$('defaultService').value||0);
   s.departTime=$('departTime').value||'07:00';
   s.departDate=$('departDate').value;
   s.roundTrip=$('chkRoundTrip').checked;
-  s.matrixMode=$('chkMatrixMode').checked;
+  s.matrixMode=true;   // 固定开启，没有对应的 DOM 元素可读
   saveSettings();
 }
 $('numDrivers').addEventListener('change',()=>{ readSettingsFromUI(); renderDriverInputs(); renderStops(); });
@@ -1482,15 +1412,15 @@ $('btnDepotGeo').onclick=()=>{
   if(!state.mapReady){ alertMsg('warn','请先粘贴 API 密钥并按「保存设置」加载地图，才能定位。'); return; }
   geocodeDepot().then(ok=>{ if(ok&&!state.plan) drawStopsOnMap(); });
 };
-$('btnSettings').onclick=()=>{ $('settingsPanel').scrollIntoView({behavior:'smooth'}); };
-/* 分页 */
-document.querySelectorAll('.tabs button').forEach(b=>{
-  b.onclick=()=>{
-    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    $('pane-'+b.dataset.tab).classList.add('active');
-  };
+$('btnSettings').onclick=()=>{ renderSettings(); $('settingsModal').classList.add('open'); };
+$('btnCloseSettings').onclick=()=>$('settingsModal').classList.remove('open');
+$('settingsModal').addEventListener('click',e=>{
+  if(e.target===$('settingsModal')) $('settingsModal').classList.remove('open');
+});
+/* header 上的车辆／日期／出发时间没有「保存」按钮可按 —— 改完就存。
+   否则改了日期却没生效，是那种完全没有征兆的错。 */
+['numDrivers','departDate','departTime'].forEach(id=>{
+  $(id).addEventListener('change',()=>{ readSettingsFromUI(); renderDriverInputs(); });
 });
 $('btnPlan').onclick=doPlan;
 
