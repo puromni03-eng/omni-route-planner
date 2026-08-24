@@ -600,6 +600,16 @@ function simulateWithLegs(seq, legsSec, meta, departMin, roundTrip){
    ============================================================ */
 const ROUTES_URL='https://routes.googleapis.com/directions/v2:computeRoutes';
 const MATRIX_URL='https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix';
+/* 路况精度分两档，实测（2026-08-23）确认的三条硬限制：
+     · TRAFFIC_AWARE_OPTIMAL 更准，但矩阵的「起点数 x 终点数」不得超过 100
+       （121 元素实测回 400：Request exceeded the maximum number of elements）
+     · TRAFFIC_AWARE 的上限是 625
+     · optimizeWaypointOrder 与 OPTIMAL **不相容**，实测回 400：
+       "optimize_waypoint_order is not supported for RoutingPreference
+        TRAFFIC_AWARE_OPTIMAL" —— 让 Google 自己排序那条路径只能用 TRAFFIC_AWARE
+   以实际用量（单日 3 站 = 4x4 = 16 元素）来说永远吃得到高精度那一档。 */
+const MATRIX_OPTIMAL_MAX_ELEMENTS = 100;
+const ROUTE_OPTIMAL_MAX_INTERMEDIATES = 12;   // 实测 12 个可用
 function wp(p){ return {location:{latLng:{latitude:p.lat, longitude:p.lng}}}; }
 function durSec(d){ return d? parseFloat(String(d).replace('s','')) : 0; }
 async function routesPost(url, body, fieldMask){
@@ -631,9 +641,12 @@ async function fetchRouteFixed(ptsSeq, departDate, roundTrip){
     const body={
       origin:wp(segStart), destination:wp(dest),
       intermediates:inter.map(wp),
-      travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
+      travelMode:'DRIVE',
+      // 这里没有 optimizeWaypointOrder，所以可以用高精度档
+      routingPreference: inter.length<=ROUTE_OPTIMAL_MAX_INTERMEDIATES
+        ? 'TRAFFIC_AWARE_OPTIMAL' : 'TRAFFIC_AWARE',
       departureTime:new Date(Math.max(t, Date.now()+60000)).toISOString(),
-      languageCode:'zh-TW'
+      languageCode:'zh-CN'
     };
     const data=await routesPost(ROUTES_URL, body,
       'routes.duration,routes.distanceMeters,routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline');
@@ -654,6 +667,7 @@ async function fetchRouteOptimized(depot, stopPts, departDate){
   const body={
     origin:wp(depot), destination:wp(depot),
     intermediates:stopPts.map(wp),
+    // 不可改成 TRAFFIC_AWARE_OPTIMAL：与 optimizeWaypointOrder 不相容，会回 400
     travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
     optimizeWaypointOrder:true,
     departureTime:new Date(Math.max(departDate.getTime(), Date.now()+60000)).toISOString(),
@@ -673,14 +687,18 @@ async function fetchRouteOptimized(depot, stopPts, departDate){
 // 高精准模式：完整距离矩阵（含路况），每次调用 ≤625 元素
 async function fetchMatrix(pts, departDate, onProgress){
   const P=pts.length, mat=Array.from({length:P},()=>new Array(P).fill(0));
-  const chunk=Math.max(1, Math.floor(625/P));
+  // 整张矩阵塞得进 100 元素就用高精度档，否则退回一般档并放大分批
+  const useOptimal = P*P <= MATRIX_OPTIMAL_MAX_ELEMENTS;
+  const pref = useOptimal ? 'TRAFFIC_AWARE_OPTIMAL' : 'TRAFFIC_AWARE';
+  const cap = useOptimal ? MATRIX_OPTIMAL_MAX_ELEMENTS : 625;
+  const chunk=Math.max(1, Math.floor(cap/P));
   let done=0;
   for(let o=0;o<P;o+=chunk){
     const oIdx=[]; for(let i=o;i<Math.min(o+chunk,P);i++) oIdx.push(i);
     const body={
       origins:oIdx.map(i=>({waypoint:wp(pts[i])})),
       destinations:pts.map(p=>({waypoint:wp(p)})),
-      travelMode:'DRIVE', routingPreference:'TRAFFIC_AWARE',
+      travelMode:'DRIVE', routingPreference:pref,
       departureTime:new Date(Math.max(departDate.getTime(), Date.now()+60000)).toISOString()
     };
     const data=await routesPost(MATRIX_URL, body,
