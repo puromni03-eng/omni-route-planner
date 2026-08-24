@@ -1237,12 +1237,20 @@ async function placesAutocomplete(input){
     method:'POST',
     headers:{'X-Goog-Api-Key':key,'Content-Type':'application/json'},
     body:JSON.stringify({input, includedRegionCodes:['us'],
-      locationBias:{circle:{center:{latitude:bias.lat,longitude:bias.lng},radius:80000}}})
+      locationBias:{circle:{center:{latitude:bias.lat,longitude:bias.lng},radius:50000}}})
   });
-  if(r.status===403||r.status===400){
-    // 只是「现在被挡」，不是「永远不可能」——密钥白名单随时可能被补上，
-    // latch 死了会害使用者非得重新载入页面才看得到自动补全。
+  if(r.status===403){
+    // 权限问题（金钥没放行 Places）。只是「现在被挡」不是「永远不可能」——
+    // 白名单随时可能补上，latch 死了会害使用者非得重载页面才恢复。
     placesOK=false; placesBlockedAt=Date.now(); return null;
+  }
+  if(r.status===400){
+    // 400 是「我的请求写错了」，不是没权限。绝不能和 403 混为一谈：
+    // 那会把自家的 bug 伪装成权限问题，然后把自动补全永久关掉，
+    // 而真正的原因一句都不会出现。（踩过一次：radius 写 80000，上限 50000。）
+    let msg=''; try{ msg=(await r.json()).error?.message||''; }catch(e){}
+    console.error('[搜索] Places 请求无效，这是程式的错不是金钥的错：', msg.trim());
+    return null;
   }
   if(!r.ok) return null;
   placesOK=true;
