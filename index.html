@@ -94,6 +94,10 @@ table.stops{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px
 table.stops th{font-size:12px;color:var(--muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.stops td{padding:4px 6px;border-bottom:1px solid #f1f3f6;vertical-align:top}
 table.stops input,table.stops select{padding:4px 6px;font-size:13px}
+table.stops td.addr{width:100%}
+.addr-line{font-size:13px;line-height:1.35;color:var(--ink);margin-bottom:3px}
+table.stops input.nm{width:100%;max-width:210px;font-size:12.5px;padding:3px 6px}
+table.stops td{white-space:nowrap}table.stops td.addr{white-space:normal}
 td.addr{min-width:170px}
 .geo{font-size:11.5px;margin-top:2px}
 .geo.ok{color:var(--ok)}.geo.err{color:var(--bad)}.geo.wait{color:var(--muted)}
@@ -319,6 +323,7 @@ function parseWindow(s){
 /* ============================================================
    2. 状态与保存
    ============================================================ */
+const VEHICLE_NAMES = ['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'];
 const DRIVER_COLORS = ['#1a73e8','#e8710a','#188038','#9334e6','#d93025','#0d7f8c','#b0620f','#5f6368'];
 const LS = {
   get(k,def){ try{ const v=localStorage.getItem(k); return v==null?def:JSON.parse(v); }catch(e){ return def; } },
@@ -327,7 +332,7 @@ const LS = {
 const state = {
   settings: Object.assign({
     apiKey:(window.OMNI_CONFIG&&window.OMNI_CONFIG.googleMapsApiKey)||'', depotAddress:'2121 Maple Privado, Ontario, CA 91761', depot:null,
-    numDrivers:2, driverNames:['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'],
+    numDrivers:2, driverNames:VEHICLE_NAMES.slice(),
     defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:true
   }, LS.get('orp_settings', {})),
   stops: LS.get('orp_stops', []),      // {id,address,name,earliest,latest,service,driverLock,lat,lng,geo:'ok'|'err'|'wait',geoLabel}
@@ -342,7 +347,7 @@ const state = {
   const dn=state.settings.driverNames;
   if(!Array.isArray(dn)) return;
   if(!dn.every(x=>/^司机\s*\d+$/.test(String(x||'').trim()))) return;
-  state.settings.driverNames=['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'].slice(0,Math.max(dn.length,2));
+  state.settings.driverNames=VEHICLE_NAMES.slice(0,Math.max(dn.length,2));
   LS.set('orp_settings', state.settings);
 })();
 /* 高精准模式现在固定开启。既有使用者的 localStorage 里存的是 false，
@@ -853,17 +858,16 @@ function renderStops(){
   };
   let html='<div class="row" style="margin-top:10px;justify-content:space-between">'
     +'<b>共 '+state.stops.length+' 站</b>'
-    +'<span class="row"><button class="small" id="btnRegeoAll">全部重新定位</button>'
-    +'<button class="small danger" id="btnClearStops">清空</button></span></div>';
-  html+='<table class="stops"><thead><tr><th>#</th><th>地址</th><th>客户</th><th>最早到</th><th>最晚到</th><th>卸货(分)</th><th>司机</th><th></th></tr></thead><tbody>';
+    +'<button class="small danger" id="btnClearStops">清空</button></div>';
+  html+='<table class="stops"><thead><tr><th>#</th><th>地址／客户</th><th>最早到</th><th>最晚到</th><th>卸货</th><th>车辆</th><th></th></tr></thead><tbody>';
   state.stops.forEach((st,i)=>{
     const geoCls=st.geo==='ok'?'ok':(st.geo==='err'?'err':'wait');
     const geoTxt=st.geo==='ok'?'✔ '+esc(st.geoLabel):(st.geo==='err'?'✖ '+esc(st.geoLabel):(st.geo==='wait'?'⏳ 定位中…':''));
     html+='<tr data-id="'+st.id+'">'
       +'<td>'+(i+1)+'</td>'
-      +'<td class="addr"><input type="text" data-f="address" value="'+esc(st.address)+'">'
-      +(geoTxt?'<div class="geo '+geoCls+'">'+geoTxt+'</div>':'')+'</td>'
-      +'<td style="min-width:90px"><input type="text" data-f="name" value="'+esc(st.name)+'"></td>'
+      +'<td class="addr"><div class="addr-line">'+esc(st.geoLabel||st.address)+'</div>'
+      +(st.geo!=='ok'&&geoTxt?'<div class="geo '+geoCls+'">'+geoTxt+'</div>':'')
+      +'<input type="text" data-f="name" value="'+esc(st.name)+'" placeholder="客户名称（选填）" class="nm"></td>'
       +'<td><input type="time" data-f="earliest" value="'+(st.earliest!=null?fmtHM(st.earliest).slice(0,5):'')+'" style="width:88px"></td>'
       +'<td><input type="time" data-f="latest" value="'+(st.latest!=null?fmtHM(st.latest).slice(0,5):'')+'" style="width:88px"></td>'
       +'<td><input type="number" min="0" data-f="service" value="'+(st.service!=null?st.service:'')+'" placeholder="'+s.defaultService+'" style="width:64px"></td>'
@@ -874,7 +878,6 @@ function renderStops(){
   html+='</tbody></table>';
   w.innerHTML=html;
   $('btnClearStops').onclick=()=>{ if(confirm('确定要清空全部地址？')){ state.stops=[]; saveStops(); renderStops(); drawStopsOnMap(); } };
-  $('btnRegeoAll').onclick=()=>{ state.stops.forEach(st=>{ st.geo=''; geocodeStop(st); }); pumpGeo(); };
   saveStops();
   if(state.mapReady && !state.plan) drawStopsOnMap();
 }
@@ -1383,7 +1386,10 @@ function readSettingsFromUI(){
   if(newDepot!==s.depotAddress){ s.depotAddress=newDepot; s.depot=null; }
   s.apiKey=newKey;
   s.numDrivers=Math.max(1,Math.min(8, +$('numDrivers').value||3));
-  while(s.driverNames.length<s.numDrivers) s.driverNames.push('车 '+(s.driverNames.length+1));
+  // 补名称时用颜色而不是「车 N」：车辆数调小再调大，原本的「白车」
+  // 会被吃成「车 2」而且回不来 —— 这种静默劣化很难察觉。
+  while(s.driverNames.length<s.numDrivers)
+    s.driverNames.push(VEHICLE_NAMES[s.driverNames.length] || ('车 '+(s.driverNames.length+1)));
   s.defaultService=Math.max(0,+$('defaultService').value||0);
   s.departTime=$('departTime').value||'07:00';
   s.departDate=$('departDate').value;
