@@ -185,6 +185,13 @@ ol.itin li:last-child{border-bottom:none}
       <label class="f"><b>缺省卸货时间（分钟／站）</b>
         <input type="number" id="defaultService" min="0" value="10"></label>
       <label class="f full"><input type="checkbox" id="chkRoundTrip" checked> 送完回仓（来回路线）</label>
+      <label class="f full"><b>派车倾向</b>
+        <select id="balanceMode">
+          <option value="finish">早收工 — 把工作摊给多台车，最晚那台越早回来越好</option>
+          <option value="drive">省车程 — 尽量集中，少开一台车</option>
+        </select>
+        <span class="hint">同一批站点两种答案都对，差别只在你今天想省时间还是省车。</span>
+      </label>
       <label class="f full"><b>Google Maps API 密钥</b>
         <div class="row">
           <input type="password" id="apiKey" autocomplete="off" placeholder="部署时自动注入，一般不必动">
@@ -333,7 +340,8 @@ const state = {
   settings: Object.assign({
     apiKey:(window.OMNI_CONFIG&&window.OMNI_CONFIG.googleMapsApiKey)||'', depotAddress:'2121 Maple Privado, Ontario, CA 91761', depot:null,
     numDrivers:2, driverNames:VEHICLE_NAMES.slice(),
-    defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:true
+    defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:true,
+    balanceMode:'finish'   // 'finish' 早收工（摊开）／'drive' 省车程（集中）
   }, LS.get('orp_settings', {})),
   stops: LS.get('orp_stops', []),      // {id,address,name,earliest,latest,service,driverLock,lat,lng,geo:'ok'|'err'|'wait',geoLabel}
   geocache: LS.get('orp_geocache', {}),
@@ -464,6 +472,23 @@ function simulateRoute(seq, mat, meta, departMin, roundTrip){
   return {arr, finish:t, driveSec, waitMin:wait, lateMin:late,
           cost: driveSec/60 + 0.3*wait + 45*late + 0.05*(t-departMin)};
 }
+/* 车队层级的目标。原本只把每条路线的成本相加，而每条各带一个
+   0.05×耗时 的罚则 —— 那是「总耗时」不是「最晚收工」，分车反而让它变大，
+   等于在惩罚分车。所以不管怎么调那个 0.05，都不可能把工作摊开。
+     · 'drive'  省车程：只看总车程，倾向集中到一台车（省油、省一个司机）
+     · 'finish' 早收工：额外重罚「最晚那台回仓的时刻」，倾向摊开
+   两者都是合法答案，差别是你今天想省什么。 */
+const MAKESPAN_W={drive:0, finish:3};
+function fleetCost(routes, mat, meta, departMin, roundTrip, mode){
+  let sum=0, maxFinish=departMin;
+  for(const r of routes){
+    if(!r || !r.length) continue;
+    const sim=simulateRoute(r,mat,meta,departMin,roundTrip);
+    sum+=sim.cost;
+    if(sim.finish>maxFinish) maxFinish=sim.finish;
+  }
+  return sum + (MAKESPAN_W[mode]||0)*(maxFinish-departMin);
+}
 function bestInsertion(seq, idx, mat, meta, departMin, roundTrip){
   let best=null, bestPos=-1;
   for(let p=0;p<=seq.length;p++){
@@ -507,7 +532,7 @@ function improveRoute(seq, mat, meta, departMin, roundTrip){
   }
   return cur;
 }
-function sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip){
+function sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip, mode){
   const auto=[], byDriver=Array.from({length:K},()=>[]);
   for(let i=1;i<pts.length;i++){
     const d=locks[i];
@@ -530,19 +555,15 @@ function sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip){
       if(gi<K-1 && acc+w(idx)/2 > target){ gi++; acc=groups[gi].reduce((s,i)=>s+w(i),0); }
       groups[gi].push(idx); acc+=w(idx);
     }
-    // 快速评分：只用种子解
-    let cost=0;
-    for(const g of groups){
-      const seq=seedRoute(g, mat, meta, departMin, roundTrip);
-      cost+=simulateRoute(seq,mat,meta,departMin,roundTrip).cost;
-    }
+    // 快速评分：只用种子解，但用车队层级成本（含最晚收工）
+    const seeds=groups.map(g=>seedRoute(g, mat, meta, departMin, roundTrip));
+    const cost=fleetCost(seeds, mat, meta, departMin, roundTrip, mode);
     if(cost<bestCost){ bestCost=cost; best=groups; }
   }
   return best;
 }
-function interImprove(routes, mat, meta, departMin, roundTrip, locks){
+function interImprove(routes, mat, meta, departMin, roundTrip, locks, mode){
   const K=routes.length;
-  const cost=r=>simulateRoute(r,mat,meta,departMin,roundTrip).cost;
   let guard=0, improved=true;
   while(improved && guard++<4){
     improved=false;
@@ -550,15 +571,19 @@ function interImprove(routes, mat, meta, departMin, roundTrip, locks){
       for(let pi=0;pi<routes[a].length;pi++){
         const idx=routes[a][pi];
         if(locks[idx]!=null) continue;
-        const withoutCost=cost(routes[a].slice(0,pi).concat(routes[a].slice(pi+1)));
-        const baseA=cost(routes[a]);
-        let bestDelta=-0.01, bestB=-1, bestPos=-1;
+        // 直接比整个车队的成本：局部 delta 看不到「最晚收工」这种全域指标。
+        // 规模很小（站数 x 车数 x 4 轮），多算几次 simulateRoute 不痛不痒。
+        const base=fleetCost(routes, mat, meta, departMin, roundTrip, mode);
+        let bestTotal=base-0.01, bestB=-1, bestPos=-1;
         for(let b=0;b<K;b++){
           if(b===a) continue;
-          const baseB=cost(routes[b]);
           const ins=bestInsertion(routes[b], idx, mat, meta, departMin, roundTrip);
-          const delta=(withoutCost-baseA)+(ins.cost-baseB);
-          if(delta<bestDelta){ bestDelta=delta; bestB=b; bestPos=ins.pos; }
+          const trial=routes.map((r,ri)=>
+            ri===a ? r.slice(0,pi).concat(r.slice(pi+1))
+          : ri===b ? r.slice(0,ins.pos).concat([idx], r.slice(ins.pos))
+          : r);
+          const t=fleetCost(trial, mat, meta, departMin, roundTrip, mode);
+          if(t<bestTotal){ bestTotal=t; bestB=b; bestPos=ins.pos; }
         }
         if(bestB>=0){
           routes[a].splice(pi,1);
@@ -570,10 +595,11 @@ function interImprove(routes, mat, meta, departMin, roundTrip, locks){
   }
   return routes;
 }
-function solvePlan(pts, mat, meta, K, locks, departMin, roundTrip){
-  let groups=sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip);
+function solvePlan(pts, mat, meta, K, locks, departMin, roundTrip, mode){
+  mode = mode || 'drive';
+  let groups=sweepAssign(pts, mat, meta, K, locks, departMin, roundTrip, mode);
   let routes=groups.map(g=>improveRoute(seedRoute(g, mat, meta, departMin, roundTrip), mat, meta, departMin, roundTrip));
-  routes=interImprove(routes, mat, meta, departMin, roundTrip, locks);
+  routes=interImprove(routes, mat, meta, departMin, roundTrip, locks, mode);
   routes=routes.map(r=>improveRoute(r, mat, meta, departMin, roundTrip));
   return routes.map(seq=>({seq, sim:simulateRoute(seq, mat, meta, departMin, roundTrip)}));
 }
@@ -789,7 +815,7 @@ async function doPlan(){
     // 2) 分配 + 排序
     setProgress(0.5,'分配司机并排序站点…');
     await new Promise(r=>setTimeout(r,30));
-    let routes=solvePlan(pts, mat, meta, K, locks, departMin, s.roundTrip);
+    let routes=solvePlan(pts, mat, meta, K, locks, departMin, s.roundTrip, s.balanceMode||'finish');
 
     // 3) 逐条路线向 Google 取得实际路况 ETA（必要时修正）
     const planRoutes=[];
@@ -1394,6 +1420,7 @@ function renderSettings(){
   const today=new Date(); const todayStr=today.getFullYear()+'-'+pad2(today.getMonth()+1)+'-'+pad2(today.getDate());
   $('departDate').value=(s.departDate&&s.departDate>=todayStr)?s.departDate:todayStr;
   $('chkRoundTrip').checked=s.roundTrip!==false;
+  $('balanceMode').value=s.balanceMode||'finish';
   renderDriverInputs();
   depotStatusUI();
 }
@@ -1412,6 +1439,7 @@ function readSettingsFromUI(){
   s.departTime=$('departTime').value||'07:00';
   s.departDate=$('departDate').value;
   s.roundTrip=$('chkRoundTrip').checked;
+  s.balanceMode=$('balanceMode').value||'finish';
   s.matrixMode=true;   // 固定开启，没有对应的 DOM 元素可读
   saveSettings();
 }
