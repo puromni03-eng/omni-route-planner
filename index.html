@@ -177,7 +177,9 @@ footer{padding:8px 18px 20px;color:var(--muted);font-size:12px}
       <label class="f"><b>出发时间</b><input type="time" id="departTime" value="07:00"></label>
       <div class="full row">
         <label class="chk"><input type="checkbox" id="chkRoundTrip" checked> 送完回仓（来回路线）</label>
-        <label class="chk"><input type="checkbox" id="chkMatrixMode"> 高精准模式（全程用 Google 距离矩阵，API 用量较大）</label>
+        <!-- 高精准模式固定开启，不再让使用者切换。保留隐藏 input，
+             这样读写它的既有程式码（renderSettings / saveSettings）不必改。 -->
+        <input type="checkbox" id="chkMatrixMode" checked hidden>
       </div>
       <div class="full row">
         <button class="primary" id="btnSaveSettings">保存设置</button>
@@ -345,7 +347,7 @@ const state = {
   settings: Object.assign({
     apiKey:(window.OMNI_CONFIG&&window.OMNI_CONFIG.googleMapsApiKey)||'', depotAddress:'2121 Maple Privado, Ontario, CA 91761', depot:null,
     numDrivers:2, driverNames:['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'],
-    defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:false
+    defaultService:10, departTime:'07:00', departDate:'', roundTrip:true, matrixMode:true
   }, LS.get('orp_settings', {})),
   stops: LS.get('orp_stops', []),      // {id,address,name,earliest,latest,service,driverLock,lat,lng,geo:'ok'|'err'|'wait',geoLabel}
   geocache: LS.get('orp_geocache', {}),
@@ -362,6 +364,9 @@ const state = {
   state.settings.driverNames=['蓝车','白车','银车','黑车','红车','黄车','绿车','灰车'].slice(0,Math.max(dn.length,2));
   LS.set('orp_settings', state.settings);
 })();
+/* 高精准模式现在固定开启。既有使用者的 localStorage 里存的是 false，
+   不强制拉起来的话他们永远吃不到这个改动。 */
+if(state.settings.matrixMode!==true){ state.settings.matrixMode=true; LS.set('orp_settings', state.settings); }
 function saveSettings(){ LS.set('orp_settings', state.settings); }
 function saveStops(){ LS.set('orp_stops', state.stops.map(s=>({...s}))); }
 function saveGeocache(){ LS.set('orp_geocache', state.geocache); }
